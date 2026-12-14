@@ -457,7 +457,9 @@ fields, not on whatever was last in A.
 A scan of every `VOICE_INFO_8640_<field>_<mask>` use against the field it is applied to found **no
 mismatches** — masks are only ever used on their own field.
 
-`@TODO:` no field constants exist for `+24` (the high half of the `+23` word), `+26` or `+27`.
+`+24` is the high half of the `+23` word and needs no constant of its own. `+26`/`+27` are the
+key-follow offsets (`VOICE_INFO_8640_26_DCA_KF_RATE_OFFSET`, `_27_DCW_KF_LEVEL_OFFSET`), and
+`+21` (`_21_TARGET_NOTE`) is the high byte of the `+20` target pitch word.
 
 ### Voice groups and note-off timing (MAME-confirmed)
 
@@ -479,3 +481,22 @@ mismatches** — masks are only ever used on their own field.
   `voice_end_glide_if_solo_tone_mix_73c7`, which sets `+13` bit 6; the next tick finishes the
   glide at once. This is why the latent lost-stop bug at `_no_pitch_bend_7bdb` (see its
   `@NOTE:`) could not be triggered.
+
+### Retrigger, vibrato LFO and patch edits (MAME-confirmed)
+
+- **Retriggering a sounding voice** (`upd933_note_on_damp_voice_if_active_6f22`) parks the new
+  note in `+09`, sets `VOICE_INFO_8640_13_RETRIGGER_PENDING` and sends a fast DCA decay with an
+  arrival IRQ. The DCA IRQ handler (`upd933_check_irq_dca_6dc3`) mutes and exits until every
+  voice of the group has finished, then restarts the group from its lead via
+  `upd933_start_note_on_voice_group_6f5f`. In Tone Mix, an IRQ from a tone-B voice (2, 3 or
+  7) takes its tone-A partner as the lead (`_tone_mix_partner_is_main_voice_6e48`). Tone Mix
+  alternates notes between two voice groups, so a retrigger needs a release longer than the
+  note spacing (Preset 4, with Preset 4 as tone B too, works).
+- **Vibrato LFO state** is per channel at `channel_lfo_state_8600` (4 × 10h, `LFO_STATE_8600_*`):
+  wave, delay, rate and depth are copied from the patch on load. **The square wave is
+  unipolar**: it alternates the base pitch and base + depth, while triangle swings both ways
+  around the base.
+- **Per-line edits damp held notes; global edits don't.** Waveform, envelope and key-follow
+  edits call `patch_value_modified_reload_voices_52eb`, which ends in `voice_damp_all_7354`;
+  detune, octave, vibrato and ring/noise call `patch_value_modified_update_voices_live_52ed`,
+  which updates the voices without a damp.
