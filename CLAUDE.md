@@ -340,7 +340,7 @@ Offset `+14h` is a flags byte. Toggling **Portamento On/Off** on the front panel
 
 Distinct from that, `UNKNOWN_called_during_irq_7d1d` (the loop labelled `_voice_loop_7d29`) walks
 the same field across all 8 entries setting **bit 3** (`ORI A,08h`) or masking to `11h`, selected by
-a per-voice bitmask in RAM `80D4h` (`UNKNOWN_voice_number_bitmask_80D4`, read via `V_OFFSET`) that is shifted right once per iteration — so bit *n*
+a per-voice bitmask in RAM `80D4h` (`voice_bitmask_80d4`, read via `V_OFFSET`) that is shifted right once per iteration — so bit *n*
 of that mask selects voice *n*. Both act on `+14h`, but they are different bits and different code.
 
 ### Verifying a guess against the running machine
@@ -394,7 +394,7 @@ Purely per-tick fields are `+0E`, `+0F/+10`, and the flag bytes `+13`, `+14`, `+
 pitch glided toward a target, `+0F/+10` as the per-tick step, and bit 4 of `+15` as the direction.
 **Solo mode is required for the glide path to run at all.** With portamento enabled and two notes
 held but Solo off, `LAB_7bba` is never reached — tracing shows it absent. Pressing **Solo**
-(`kc10`, sets `FLAGS_8031_SOLO_MODE` in `UNKNOWN_flags_8031`) makes `LAB_7bba`, `LAB_7bcc`, `7B93`
+(`kc10`, sets `FLAGS_8031_SOLO_MODE` in `perf_mode_flags_8031`) makes `LAB_7bba`, `LAB_7bcc`, `7B93`
 and `7BA1` all execute. Enabling portamento itself is straightforward: CC#65 value `7Fh`, or the
 front-panel button, sets `VOICE_INFO_8640_14_PORTA` (**bit 4** of `+14h`) in all 8 entries,
 observed as `09h` → `19h`.

@@ -9,11 +9,11 @@
 ram_start:                                                      EQU 8000h
 midi_channel_basic_8000:                                        EQU 8000h
 master_tune_8001:                                               EQU 8001h
-MAYBE_key_transpose_8002:                                       EQU 8002h
+key_transpose_8002:                                             EQU 8002h
 pitch_bend_range_8003:                                          EQU 8003h
 portamento_time_8004:                                           EQU 8004h
-tone_mix_UNKNOWN_8005:                                          EQU 8005h
-tone_mix_UNKNOWN_8006:                                          EQU 8006h
+tone_mix_level_attenuation_8005:                                EQU 8005h
+tone_mix_level_8006:                                            EQU 8006h
 patch_index_tone_mix_8007:                                      EQU 8007h
 patch_index_compare_8008:                                       EQU 8008h
 keyboard_input_group_first_changed_8010:                        EQU 8010h
@@ -44,8 +44,8 @@ ignore_sending_vibrato_enable_cc_8023:                          EQU 8023h
 patch_update_voices_live_flag_8024:                             EQU 8024h
 currently_selected_solo_midi_channel_8025:                      EQU 8025h
 patch_index_8026:                                               EQU 8026h
-UNKNOWN_patch_index_8027:                                       EQU 8027h
-MAYBE_patch_index_save_8028:                                    EQU 8028h
+patch_index_displayed_8027:                                     EQU 8027h
+patch_index_write_destination_8028:                             EQU 8028h
 patch_index_channel_0_8029:                                     EQU 8029h
 patch_index_channel_1_802a:                                     EQU 802ah
 patch_index_channel_2_802b:                                     EQU 802bh
@@ -54,7 +54,7 @@ channel_flags_0_802d:                                           EQU 802dh
 channel_flags_1_802e:                                           EQU 802eh
 channel_flags_2_802f:                                           EQU 802fh
 channel_flags_3_8030:                                           EQU 8030h
-UNKNOWN_flags_8031:                                             EQU 8031h
+perf_mode_flags_8031:                                           EQU 8031h
 midi_basic_channel_override_8032:                               EQU 8032h
 midi_basic_channel_overridden_8033:                             EQU 8033h
 midi_incoming_solo_voice_index_8034:                            EQU 8034h
@@ -77,7 +77,7 @@ ui_flags_8038:                                                  EQU 8038h
 env_currently_selected_step_8039:                               EQU 8039h
 env_currently_selected_end_803a:                                EQU 803ah
 ; Bit 7 indicates sustain.
-MAYBE_env_currently_selected_level_803b:                        EQU 803bh
+env_currently_selected_level_raw_803b:                          EQU 803bh
 ui_env_level_print_value_803c:                                  EQU 803ch
 ui_env_rate_print_value_803d:                                   EQU 803dh
 env_currently_selected_data_ptr_803e:                           EQU 803eh
@@ -133,9 +133,8 @@ midi_sysex_incoming_header_stage_8064:                          EQU 8064h
 ; The next byte must then be 32h, or the SysEx transfer is aborted.
 midi_sysex_rx_channel_byte_received_8065:                       EQU 8065h
 midi_sysex_function_8066:                                       EQU 8066h
-MAYBE_midi_sysex_patch_pointer_8067:                            EQU 8067h
-MAYBE_midi_sysex_patch_pointer_8068:                            EQU 8068h
-sysex_patch_index_UNKNOWN_8069:                                 EQU 8069h
+midi_sysex_patch_pointer_8067:                                  EQU 8067h
+midi_sysex_rx_patch_index_8069:                                 EQU 8069h
 ; Patch data arrives over SysEx as nibble pairs, low nibble first.
 ; The low nibble is held here until the high nibble completes the byte.
 midi_sysex_rx_low_nibble_806a:                                  EQU 806ah
@@ -160,32 +159,32 @@ FLAGS_80C8_8:                                                   EQU 8h
 FLAGS_80C8_1_BIT:                                               EQU 0
 FLAGS_80C8_1:                                                   EQU 1
 
-UNKNOWN_flags_80c8:                                             EQU 80c8h
+pitch_flags_80c8:                                               EQU 80c8h
 
 FLAGS_80C9_1:                                                   EQU 1
 FLAGS_80C9_2:                                                   EQU 2
 FLAGS_80C9_10:                                                  EQU 10h
 FLAGS_80C9_PITCH_BEND_ACTIVE:                                   EQU 80h
 
-UNKNOWN_flags_80c9:                                             EQU 80c9h
+voice_load_flags_80c9:                                          EQU 80c9h
 upd933_data_master_tune_80ca:                                   EQU 80cah
 pitch_bend_input_80cc:                                          EQU 80cch
 portamento_freq_increment_80cd:                                 EQU 80cdh
-UNKNOWN_pitch_bend_word_80cf:                                   EQU 80cfh
-UNKNOWN_pointer_to_patch_data_80d1:                             EQU 80d1h
-MAYBE_voice_number_80d3:                                        EQU 80d3h
-UNKNOWN_voice_number_bitmask_80D4:                              EQU 80D4h
+pitch_bend_offset_80cf:                                         EQU 80cfh
+voice_load_patch_pointer_80d1:                                  EQU 80d1h
+voice_number_80d3:                                              EQU 80d3h
+voice_bitmask_80d4:                                             EQU 80D4h
 voice_number_80d5:                                              EQU 80d5h
-data_80D6:                                                      EQU 80D6h
-unknown_pointer_to_8600_array_80d7:                             EQU 80d7h
+voice_incoming_note_80d6:                                       EQU 80D6h
+voice_load_lfo_pointer_80d7:                                    EQU 80d7h
 pointer_to_current_voice_data_80d9:                             EQU 80d9h
-UNKNOWN_pointer_to_voice_data_80db:                             EQU 80dbh
+pointer_to_line_pair_voice_80db:                                EQU 80dbh
 pointer_to_tone_mix_voice_80dd:                                 EQU 80ddh
-pointer_to_line_pair_voice_80df:                                EQU 80dfh
-unknown_pointer_80e1:                                           EQU 80e1h
-unknown_pointer_80e3:                                           EQU 80e3h
-UNKNOWN_flags_80e5:                                             EQU 80e5h
-data_80e6:                                                      EQU 80e6h
+pointer_to_tone_mix_line_pair_voice_80df:                       EQU 80dfh
+MAYBE_pointer_to_voice_group_lead_80e1:                         EQU 80e1h
+MAYBE_pointer_to_dca_irq_voice_80e3:                            EQU 80e3h
+voice_group_flags_80e5:                                         EQU 80e5h
+voice_load_line_2_select_80e6:                                  EQU 80e6h
 upd933_pending_data_80e7:                                       EQU 80e7h
 ; Dual use: bit 0 is the INTAD handshake during boot pitch-bend calibration;
 ; at note-on, bit 4 (written as 00h/10h by 6ece/6ed0) means "no portamento
@@ -197,14 +196,14 @@ pitch_bend_input_threshold_lower_80ed:                          EQU 80EDh
 pitch_bend_input_threshold_range_80ee:                          EQU 80EEh
 pitch_bend_value_new_80ef:                                      EQU 80EFh
 pitch_bend_value_current_80f0:                                  EQU 80f0h
-UNKNOWN_pitch_bend_80f1:                                        EQU 80f1h
-MAYBE_pitch_bend_initial_polarity_80f2:                         EQU 80f2h
-data_80f3:                                                      EQU 80f3h
+midi_pitch_bend_last_sent_80f1:                                 EQU 80f1h
+pitch_bend_centre_offset_80f2:                                  EQU 80f2h
+MAYBE_voice_load_solo_flags_80f3:                               EQU 80f3h
 irq_routine_prescaler_counter_80f4:                             EQU 80f4h
 voice_counters_array_80f5:                                      EQU 80f5h
 voice_counter_array_index_80fd:                                 EQU 80fdh
 ; Bit 0 = Wheel active?
-MAYBE_pitch_bend_wheel_active_flag_80fe:                        EQU 80feh
+pitch_bend_wheel_off_centre_80fe:                               EQU 80feh
 channel_info_0_8100:                                            EQU 8100h
 channel_info_1_810b:                                            EQU 810bh
 channel_info_2_8116:                                            EQU 8116h
@@ -248,7 +247,7 @@ patch_buffer_compare_8380:                                      EQU 8380h
 midi_data_incoming_8400:                                        EQU 8400h
 midi_sysex_array_8500:                                          EQU 8500h
 ; 4 entries of size 0x10.
-unknown_voice_data_8600:                                        EQU 8600h
+channel_lfo_state_8600:                                         EQU 8600h
 
 ; 8 entries size 0x28 = 320 bytes.
 ; Ends at 0x8780.
@@ -2878,7 +2877,7 @@ input_up_down_env_262d:
     MOV         C,A
     CALL        get_ptr_to_currently_selected_env_step_data_2c90
     INX         HL
-    OFFIW       (V_OFFSET(MAYBE_env_currently_selected_level_803b)),80h
+    OFFIW       (V_OFFSET(env_currently_selected_level_raw_803b)),80h
     ORI         C,10000000b
     CALL        ui_env_set_modified_flag_if_value_changed_2673
     MOV         A,C
@@ -3420,11 +3419,11 @@ bend_range_modified_28de:
 
 ; =============================================================================
 key_transpose_modified_28f0:
-    LDAW        (V_OFFSET(MAYBE_key_transpose_8002))
+    LDAW        (V_OFFSET(key_transpose_8002))
     CALL        ui_increment_decrement_max_11_2c7d
-    NEAW        (V_OFFSET(MAYBE_key_transpose_8002))
+    NEAW        (V_OFFSET(key_transpose_8002))
     RET
-    STAW        (V_OFFSET(MAYBE_key_transpose_8002))
+    STAW        (V_OFFSET(key_transpose_8002))
     CALL        ui_key_transpose_2bb1
 
 ; =============================================================================
@@ -3440,7 +3439,7 @@ master_tune_update_28fe:
 
 ; =============================================================================
 master_tune_get_key_transpose_offset_290e:
-    LDAW        (V_OFFSET(MAYBE_key_transpose_8002))
+    LDAW        (V_OFFSET(key_transpose_8002))
     MVI         B,5
     CALL        signed_subtract_b_from_a_clear_ea_2c5c
     MOV         EAH,A
@@ -3561,7 +3560,7 @@ _exit_2986:
 
 ; =============================================================================
 tone_mix_level_inc_dec_2987:
-    LDAW        (V_OFFSET(tone_mix_UNKNOWN_8006))
+    LDAW        (V_OFFSET(tone_mix_level_8006))
     BIT         UI_FLAGS_BIT_VALUE_DOWN,(V_OFFSET(ui_flags_8038))
     JR          LAB_2990
 
@@ -3575,13 +3574,13 @@ LAB_2990:
 
 LAB_2993:
     CALL        ui_increment_decrement_max_9_2c77
-    STAW        (V_OFFSET(tone_mix_UNKNOWN_8006))
+    STAW        (V_OFFSET(tone_mix_level_8006))
 
 ; =============================================================================
 tone_mix_level_update_2998:
     LXI         HL,byte_array_29ae
     LDAX        (HL+A)
-    STAW        (V_OFFSET(tone_mix_UNKNOWN_8005))
+    STAW        (V_OFFSET(tone_mix_level_attenuation_8005))
     CALL        ui_print_tone_mix_56a6
     CALL        all_notes_off_and_silence_voices_41d8
     LXI         HL,channel_info_0_8100
@@ -3792,7 +3791,7 @@ _print_env_ui_2a70:
     JR          _env_step_is_end_2a99
 
 ; Test whether this step is selected for sustain.
-    BIT         7,(V_OFFSET(MAYBE_env_currently_selected_level_803b))
+    BIT         7,(V_OFFSET(env_currently_selected_level_raw_803b))
     JR          _env_step_is_not_end_or_sustain_2a93
 
 ; Load ASCII values for 'SUS'.
@@ -3809,7 +3808,7 @@ _env_step_is_end_2a99:
 ; Load ASCII values for 'END'.
     MVI         E,'D'
     LXI         BC,"NE"
-    MVIW        (V_OFFSET(MAYBE_env_currently_selected_level_803b)),0
+    MVIW        (V_OFFSET(env_currently_selected_level_raw_803b)),0
     MVIW        (V_OFFSET(ui_env_level_print_value_803c)),0
 
 _print_env_stage_type_2aa4:
@@ -3836,7 +3835,7 @@ ui_env_convert_step_data_to_printable_format_2ab8:
 ; Convert Level.
     INR         B
     LDAX        (HL+B)
-    STAW        (V_OFFSET(MAYBE_env_currently_selected_level_803b))
+    STAW        (V_OFFSET(env_currently_selected_level_raw_803b))
     ANI         A,01111111b
     CALL        ui_env_convert_level_to_0_99_range_2dcc
     STAW        (V_OFFSET(ui_env_level_print_value_803c))
@@ -4006,7 +4005,7 @@ ui_print_byte_value_2ba7:
 ui_key_transpose_2bb1:
     LXI         HL,str_key_transpose
     CALL        lcd_clear_buffer_and_copy_2_lines_53de
-    LDAW        (V_OFFSET(MAYBE_key_transpose_8002))
+    LDAW        (V_OFFSET(key_transpose_8002))
     ADD         A,A
     LXI         HL,note_names_2bd0
     LDEAX       (HL+A)
@@ -4946,7 +4945,7 @@ _midi_rx_buffer_overflow_3000:
     MVI         C,0FFh
     CALL        clear_memory_block_4144
     CALL        MAYBE_all_notes_off_and_reinit_selected_channel_29e0
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     CALL        solo_load_unselected_channels_512d
     CALL        FUN_7354
     CALL        prints_midi_data_full_5720
@@ -5198,9 +5197,9 @@ midi_sysex_reset_30e3:
     STAW        (V_OFFSET(midi_sysex_incoming_header_stage_8064))
     STAW        (V_OFFSET(midi_sysex_function_8066))
     STAW        (V_OFFSET(midi_sysex_rx_channel_byte_received_8065))
-    STAW        (V_OFFSET(MAYBE_midi_sysex_patch_pointer_8067))
+    STAW        (V_OFFSET(midi_sysex_patch_pointer_8067))
 
-    MVIW        (V_OFFSET(MAYBE_midi_sysex_patch_pointer_8068)),88h
+    MVIW        (V_OFFSET(midi_sysex_patch_pointer_8067 + 1)),88h
     RET
 
 ; =============================================================================
@@ -5274,7 +5273,7 @@ midi_process_message_complete_312b:
     POP         V
 
 ; Test if solo mode active.
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE  ; Skip if 08031h & 04h == 0.
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE  ; Skip if 08031h & 04h == 0.
     JRE         midi_process_message_complete_solo_mode_active_3161
 
 ; If the MIDI channel doesn't match the message, return.
@@ -5453,7 +5452,7 @@ midi_process_mode_change_local_31ef:
 ; Disable local mode.
     MVIW        (V_OFFSET(local_mode_keyboard_disabled_8016)),1
     CALL        MAYBE_all_notes_off_and_reinit_selected_channel_29e0
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     CALL        solo_load_unselected_channels_512d
     CALL        FUN_7354
     RET
@@ -5476,7 +5475,7 @@ midi_process_mode_change_poly_off_320b:
     DCR         A
 
 ; Test if solo mode active.
-    ONIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
+    ONIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     JR          _solo_mode_disabled_321e
 
 ; Solo mode active.
@@ -5487,10 +5486,10 @@ _solo_mode_disabled_321e:
     STAW        (V_OFFSET(midi_solo_max_voice_index_8035))
 
 ; Disable tone mix.
-    ANIW        (V_OFFSET(UNKNOWN_flags_8031)),~FLAGS_8031_TONE_MIX
+    ANIW        (V_OFFSET(perf_mode_flags_8031)),~FLAGS_8031_TONE_MIX
 
 ; Enable solo mode.
-    ORIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
+    ORIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     LXI         HL,channel_info_0_8100
     CALL        solo_mode_apply_510c
     RET
@@ -5506,7 +5505,7 @@ _solo_mode_disabled_321e:
 ; =============================================================================
 midi_process_mode_change_poly_on_322d:
 ; Exit if synth not in solo mode.
-    ONIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
+    ONIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     RET
 
 ; Exit if second MIDI data byte is not 0.
@@ -5514,7 +5513,7 @@ midi_process_mode_change_poly_on_322d:
     RET
 
 ; Disable solo mode.
-    ANIW        (V_OFFSET(UNKNOWN_flags_8031)),~FLAGS_8031_SOLO_MODE
+    ANIW        (V_OFFSET(perf_mode_flags_8031)),~FLAGS_8031_SOLO_MODE
     MVIW        (V_OFFSET(midi_solo_max_voice_index_8035)),3
 
 ; @NOTE: HL is not set here: see the bug note above this routine.
@@ -5690,7 +5689,7 @@ selected_solo_voice_same_as_midi_channel_32f9:
 
 ; Is tone mix active?
 ; Skip if tone mix active.
-    BIT         FLAGS_8031_TONE_MIX_BIT,(V_OFFSET(UNKNOWN_flags_8031))
+    BIT         FLAGS_8031_TONE_MIX_BIT,(V_OFFSET(perf_mode_flags_8031))
     JR          tone_mix_inactive_3304
 
 ; Test if the incoming patch index is equal to the
@@ -5922,7 +5921,7 @@ midi_sysex_key_transpose_33d8:
     MVI         A,6
     ADI         A,5
 LAB_33e2:
-    STAW        (V_OFFSET(MAYBE_key_transpose_8002))
+    STAW        (V_OFFSET(key_transpose_8002))
     CALL        master_tune_update_28fe
     MVIW        (V_OFFSET(ui_current_screen_8052)),UI_SCREEN_KEY_TRANSPOSE
     CALL        ui_reset_cursor_index_550d
@@ -5946,8 +5945,8 @@ midi_sysex_tone_mix_33fe:
 
 ; Disable solo mode.
 ; Enable tone mix?
-    ANIW        (V_OFFSET(UNKNOWN_flags_8031)),~FLAGS_8031_SOLO_MODE
-    ORIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_TONE_MIX
+    ANIW        (V_OFFSET(perf_mode_flags_8031)),~FLAGS_8031_SOLO_MODE
+    ORIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
 
 ; Mask incoming value:
 ; Subtract 40h and construct an index between 1-9.
@@ -5956,9 +5955,9 @@ midi_sysex_tone_mix_33fe:
     MVI         A,1
     LTI         A,0ah   ; Skip if (r<byte)
     MVI         A,09h
-    STAW        (V_OFFSET(tone_mix_UNKNOWN_8006))
+    STAW        (V_OFFSET(tone_mix_level_8006))
     CALL        tone_mix_apply_5276
-    LDAW        (V_OFFSET(tone_mix_UNKNOWN_8006))
+    LDAW        (V_OFFSET(tone_mix_level_8006))
     CALL        tone_mix_level_update_2998
     JRE         midi_sysex_end_336a
 
@@ -5966,10 +5965,10 @@ midi_sysex_tone_mix_33fe:
 ; If so, disable.
 midi_sysex_tone_mix_off_341e:
 ; Skip if A & ? != 0.
-    ONIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_TONE_MIX
+    ONIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
     JRE         midi_sysex_end_336a
 
-    ANIW        (V_OFFSET(UNKNOWN_flags_8031)),~FLAGS_8031_TONE_MIX
+    ANIW        (V_OFFSET(perf_mode_flags_8031)),~FLAGS_8031_TONE_MIX
     CALL        tone_mix_apply_5276
     JRE         midi_sysex_end_336a
 
@@ -6023,7 +6022,7 @@ _patch_internal_344f:
     CALL        patch_get_pointer_to_index_5072
 
 _acknowledge_request_3456:
-    LXI         HL,MAYBE_midi_sysex_patch_pointer_8067
+    LXI         HL,midi_sysex_patch_pointer_8067
     STEAX       (HL)
     CALL        midi_sysex_send_remote_programming_response_34e0
     MVIW        (V_OFFSET(midi_sysex_function_2_8063)),MIDI_SYSEX_FUNCTION_REMOTE_PROGRAMMING_SEND
@@ -6064,11 +6063,11 @@ midi_sysex_remote_programming_receive_3465:
 _patch_is_internal_3485:
     ANI         B,1111b
     ORA         A,B
-    STAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
+    STAW        (V_OFFSET(midi_sysex_rx_patch_index_8069))
     CALL        patch_get_pointer_to_index_5072
 
 _store_pointer_and_send_response_348f:
-    LXI         HL,MAYBE_midi_sysex_patch_pointer_8067
+    LXI         HL,midi_sysex_patch_pointer_8067
     STEAX       (HL)
     CALL        midi_sysex_send_remote_programming_response_34e0
     MVIW        (V_OFFSET(midi_sysex_function_2_8063)),MIDI_SYSEX_FUNCTION_REMOTE_PROGRAMMING_RECEIVE
@@ -6158,7 +6157,7 @@ midi_sysex_remote_programming_send_patch_3505:
     EQI         A,031h
     JMP         midi_sysex_end_336a
 
-    LXI         HL,MAYBE_midi_sysex_patch_pointer_8067
+    LXI         HL,midi_sysex_patch_pointer_8067
     LDEAX       (HL)
     DMOV        HL,EA
     MVI         C,7Fh
@@ -6236,7 +6235,7 @@ LAB_3568:
     CALL        midi_clear_last_message_and_send_3078
     MVIW        (V_OFFSET(midi_sysex_function_2_8063)),0
     CALL        MAYBE_all_notes_off_and_reinit_selected_channel_29e0
-    LXI         HL,MAYBE_midi_sysex_patch_pointer_8067
+    LXI         HL,midi_sysex_patch_pointer_8067
     LDEAX       (HL)
     PUSH        EA
     DMOV        DE,EA
@@ -6293,33 +6292,33 @@ _rx_channel_byte_already_received_35b9:
     RET
 
 _rx_patch_reload_if_in_use_35d3:
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_TONE_MIX
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
     JMP         LAB_360a
-    LDAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
+    LDAW        (V_OFFSET(midi_sysex_rx_patch_index_8069))
     NEAW        (V_OFFSET(patch_index_8026))
     CALL        patch_load_validate_flags_4e90
-    ONIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
+    ONIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     JMP         midi_sysex_end_336a
 
     LDAW        (V_OFFSET(patch_index_channel_0_8029))
-    NEAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
+    NEAW        (V_OFFSET(midi_sysex_rx_patch_index_8069))
     CALL        solo_channel_load_patch_0_5162
 
     LDAW        (V_OFFSET(patch_index_channel_1_802a))
-    NEAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
+    NEAW        (V_OFFSET(midi_sysex_rx_patch_index_8069))
     CALL        solo_channel_load_patch_1_5165
 
     LDAW        (V_OFFSET(patch_index_channel_2_802b))
-    NEAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
+    NEAW        (V_OFFSET(midi_sysex_rx_patch_index_8069))
     CALL        solo_channel_load_patch_2_5168
 
     LDAW        (V_OFFSET(patch_index_channel_3_802c))
-    NEAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
+    NEAW        (V_OFFSET(midi_sysex_rx_patch_index_8069))
     CALL        solo_channel_load_patch_3_516b
 
     JMP         midi_sysex_end_336a
 LAB_360a:
-    LDAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
+    LDAW        (V_OFFSET(midi_sysex_rx_patch_index_8069))
     EQAW        (V_OFFSET(patch_index_8026))
     NEAW        (V_OFFSET(patch_index_tone_mix_8007))
     CALL        tone_mix_apply_5276
@@ -6497,11 +6496,11 @@ midi_send_pitch_bend_36bd:
     CALL        midi_add_byte_to_tx_buffer_and_send_307b
 
 LAB_36cf:
-    BIT         0,(V_OFFSET(UNKNOWN_pitch_bend_80f1))
+    BIT         0,(V_OFFSET(midi_pitch_bend_last_sent_80f1))
     MVI         A,0
     MVI         A,40h
     CALL        midi_add_byte_to_tx_buffer_and_send_307b
-    LDAW        (V_OFFSET(UNKNOWN_pitch_bend_80f1))
+    LDAW        (V_OFFSET(midi_pitch_bend_last_sent_80f1))
     SLR         A
     CALL        midi_add_byte_to_tx_buffer_and_send_307b
 
@@ -9074,10 +9073,10 @@ cartridge_insert_check_424c:
     RET
 
 ; The cartridge has been disconnected.
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_TONE_MIX       ; Skip if 08031h & 08h == 0.
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX       ; Skip if 08031h & 08h == 0.
     JRE         _cart_disconnected_tone_mix_active_426e
 
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE      ; Skip if 08031h & 04h == 0.
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE      ; Skip if 08031h & 04h == 0.
     JRE         _cart_disconnected_solo_mode_active_427c
 
 ; Test whether the patch needs to be reloaded.
@@ -9456,8 +9455,8 @@ reset_init_sound_timers_and_interrupts_4428:
     CALL        MAYBE_upd933_reset_6c00
 
 ; Clamp at 11.
-    LTIW        (V_OFFSET(MAYBE_key_transpose_8002)),12
-    MVIW        (V_OFFSET(MAYBE_key_transpose_8002)),11
+    LTIW        (V_OFFSET(key_transpose_8002)),12
+    MVIW        (V_OFFSET(key_transpose_8002)),11
     CALL        master_tune_update_28fe
 
     CALL        portamento_time_calculate_final_value_7a16
@@ -9886,9 +9885,9 @@ _copy_preset_data_loop_4638:
 
     CALL        MAYBE_all_notes_off_and_reinit_selected_channel_29e0
     MVIW        (V_OFFSET(master_tune_8001)),40h
-    MVIW        (V_OFFSET(MAYBE_key_transpose_8002)),05h
-    MVIW        (V_OFFSET(tone_mix_UNKNOWN_8006)),09h
-    MVIW        (V_OFFSET(tone_mix_UNKNOWN_8005)),0
+    MVIW        (V_OFFSET(key_transpose_8002)),05h
+    MVIW        (V_OFFSET(tone_mix_level_8006)),09h
+    MVIW        (V_OFFSET(tone_mix_level_attenuation_8005)),0
     MVIW        (V_OFFSET(midi_channel_basic_8000)),0
     MVIW        (V_OFFSET(patch_index_tone_mix_8007)),010h
     MVIW        (V_OFFSET(patch_index_compare_8008)),010h
@@ -11214,7 +11213,7 @@ note_on_setup_channel_if_first_note_4a9e:
 
 ; =============================================================================
 note_on_restart_vibrato_lfo_4aaa:
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     JR          _solo_mode_active_4ab2
 
     CALL        UNKNOWN_channel_setup_7793
@@ -11551,7 +11550,7 @@ input_stop_button_repeat_4c4e:
 ; =============================================================================
 led_1_update_based_on_patch_4c55:
     ORIW        (V_OFFSET(led_1_state_801a)),00001111b
-    LDAW        (V_OFFSET(UNKNOWN_patch_index_8027))
+    LDAW        (V_OFFSET(patch_index_displayed_8027))
 
 ; Set the compare LED if the compare flag is set.
     OFFI        A,PATCH_FLAGS_MODIFIED
@@ -11585,7 +11584,7 @@ led_1_update_4c74:
 
 ; =============================================================================
 led_2_update_based_on_patch_index_4c7b:
-    LDAW        (V_OFFSET(UNKNOWN_patch_index_8027))
+    LDAW        (V_OFFSET(patch_index_displayed_8027))
     ANI         A,00001111b
     LXI         HL,led_2_patch_index_mask_4c8c
     LDAX        (HL+A)
@@ -11993,7 +11992,7 @@ vibrato_apply_channel_flags_4dc9:
     ONI         A,CHANNEL_FLAGS_VIBRATO               ; Skip if A & ? != 0.
     ORI         B,00000010b
 
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE ; Skip if ((V.wa) & byte == 0)
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE ; Skip if ((V.wa) & byte == 0)
     ORI         B,00000100b
 
 ; Solo Off / Vibrato On  : 0000
@@ -12094,7 +12093,7 @@ set_leds_based_on_porta_solo_4e2f:
     ONI         A,CHANNEL_FLAGS_PORTA                 ; Skip if A & ? != 0.
     ORI         B,00000010b
 
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE  ; Skip if ((V.wa) & byte == 0)
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE  ; Skip if ((V.wa) & byte == 0)
     ORI         B,00000100b
 
     MOV         A,B
@@ -12170,7 +12169,7 @@ input_patch_8_4e71:
 
 ; Write button is INACTIVE.
 ; Test if tone mix active.
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_TONE_MIX   ; Skip if ((V.wa) & byte = 0)
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX   ; Skip if ((V.wa) & byte = 0)
     JRE         input_patch_tone_mix_active_4f1c
 
 ; Tone mix inactive.
@@ -12231,7 +12230,7 @@ patch_set_modified_flag_and_update_indexes_4eb5:
 ; =============================================================================
 patch_load_update_indexes_4eb7:
     STAW        (V_OFFSET(patch_index_8026))
-    STAW        (V_OFFSET(UNKNOWN_patch_index_8027))
+    STAW        (V_OFFSET(patch_index_displayed_8027))
     CALL        patch_save_compare_index_if_modified_4ff9
     CALL        patch_load_current_and_apply_5039
     RET
@@ -12247,7 +12246,7 @@ patch_save_4ec2:
     RET
 
 ; Write button is ACTIVE.
-    LDAW        (V_OFFSET(MAYBE_patch_index_save_8028))
+    LDAW        (V_OFFSET(patch_index_write_destination_8028))
     ANI         A,01101000b
     ADD         A,B
 
@@ -12271,8 +12270,8 @@ patch_save_4ec2:
 
 ; Save flags valid.
 ; Store patch indexes?
-    STAW        (V_OFFSET(MAYBE_patch_index_save_8028))
-    STAW        (V_OFFSET(UNKNOWN_patch_index_8027))
+    STAW        (V_OFFSET(patch_index_write_destination_8028))
+    STAW        (V_OFFSET(patch_index_displayed_8027))
     STAW        (V_OFFSET(patch_index_8026))
     CALL        voice_update_solo_voice_patch_index_4f02
     CALL        led_2_update_based_on_patch_index_4c7b
@@ -12291,7 +12290,7 @@ pop_va_and_return_4ef3:
 
 ; =============================================================================
 patch_copy_from_edit_buffer_to_index_4ef5:
-    LDAW        (V_OFFSET(MAYBE_patch_index_save_8028))
+    LDAW        (V_OFFSET(patch_index_write_destination_8028))
     CALL        patch_get_pointer_to_index_5072
     DMOV        DE,EA
     LXI         HL,patch_buffer_edit_8300
@@ -12376,7 +12375,7 @@ input_memory_select_cartridge_4f46:
 
 ; Write button INACTIVE.
 ; Test if Tone Mix ACTIVE.
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_TONE_MIX   ; Skip if ((V.wa) & byte = 0)
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX   ; Skip if ((V.wa) & byte = 0)
     JRE         _tone_mix_active_4f89
 
 ; Tone Mix INACTIVE.
@@ -12408,7 +12407,7 @@ _write_button_active_4f68:
     RET
 
 ; Mask flag 08h, and add the memory source...
-    LDAW        (V_OFFSET(MAYBE_patch_index_save_8028))
+    LDAW        (V_OFFSET(patch_index_write_destination_8028))
     ANI         A,00001000b
     ADD         A,B
     OFFI        A,PATCH_FLAGS_10                    ; Skip if (A & byte = 0)
@@ -12424,8 +12423,8 @@ _write_button_active_4f68:
     CALL        MAYBE_patch_index_is_available_429a
     JRE         _exit_4ef2
 
-    STAW        (V_OFFSET(MAYBE_patch_index_save_8028))
-    STAW        (V_OFFSET(UNKNOWN_patch_index_8027))
+    STAW        (V_OFFSET(patch_index_write_destination_8028))
+    STAW        (V_OFFSET(patch_index_displayed_8027))
     CALL        led_1_update_based_on_patch_4c55
     RET
 
@@ -12450,7 +12449,7 @@ input_select_4f9d:
 
 ; Write Button Inactive.
 ; Is Tone Mix ACTIVE?
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_TONE_MIX
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
     JRE         _tone_mix_active_4fd2
 
     LDAW        (V_OFFSET(patch_index_8026))
@@ -12474,7 +12473,7 @@ _write_button_active_4faf:
 ; Load patch index.
 ; Check if in internal, or cartridge?
 ; Exit if internal?
-    LDAW        (V_OFFSET(MAYBE_patch_index_save_8028))
+    LDAW        (V_OFFSET(patch_index_write_destination_8028))
     ONI         A,60h                               ; Skip if A & ? != 0.
     RET
 
@@ -12493,8 +12492,8 @@ _write_button_active_4faf:
     CALL        MAYBE_patch_index_is_available_429a
     JMP         print_string_write_select_memory_52e6
 
-    STAW        (V_OFFSET(MAYBE_patch_index_save_8028))
-    STAW        (V_OFFSET(UNKNOWN_patch_index_8027))
+    STAW        (V_OFFSET(patch_index_write_destination_8028))
+    STAW        (V_OFFSET(patch_index_displayed_8027))
 
 ; Turn the SELECT LED on/off based on patch index.
     ONI         A,00001000b                         ; Skip if A & ? != 0.
@@ -12641,7 +12640,7 @@ patch_load_current_and_apply_5039:
     CALL        channel_get_info_table_ptr_for_selected_solo_voice_479d
 
 ; Is Solo Mode enabled?
-    BIT         FLAGS_8031_SOLO_MODE_BIT,(V_OFFSET(UNKNOWN_flags_8031))
+    BIT         FLAGS_8031_SOLO_MODE_BIT,(V_OFFSET(perf_mode_flags_8031))
     JR          _solo_mode_disabled_5055
 
 ; Solo Mode enabled.
@@ -12754,10 +12753,10 @@ channel_info_update_mode_flags_50a1:
     ANI         A,11111000b
     ORI         A,CHANNEL_INFO_FLAGS_80
 
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     ORI         A,CHANNEL_INFO_FLAGS_SOLO
 
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_TONE_MIX
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
     ORI         A,CHANNEL_INFO_FLAGS_TONE_MIX
 
     OFFI        B,CHANNEL_FLAGS_PORTA
@@ -12825,7 +12824,7 @@ FUN_50e3:
 
 ; Is Solo Mode Enabled?
 ; Skip if bit is high.
-    BIT         FLAGS_8031_SOLO_MODE_BIT,(V_OFFSET(UNKNOWN_flags_8031))
+    BIT         FLAGS_8031_SOLO_MODE_BIT,(V_OFFSET(perf_mode_flags_8031))
     JR          _solo_mode_disabled_50ee
 
 ; Solo Mode.
@@ -12834,7 +12833,7 @@ FUN_50e3:
 
 _solo_mode_disabled_50ee:
 ; Is Tone Mix Enabled?
-    BIT         FLAGS_8031_TONE_MIX_BIT,(V_OFFSET(UNKNOWN_flags_8031))
+    BIT         FLAGS_8031_TONE_MIX_BIT,(V_OFFSET(perf_mode_flags_8031))
     JR          LAB_50f5
 
 ; Tone Mix Enabled.
@@ -12858,12 +12857,12 @@ input_solo_50fa:
 
 ; Load flags,
 ; Disable Tone Mix.
-    LDAW        (V_OFFSET(UNKNOWN_flags_8031))
+    LDAW        (V_OFFSET(perf_mode_flags_8031))
     ANI         A,~FLAGS_8031_TONE_MIX
 
 ; Toggle Solo Mode, and store.
     XRI         A,FLAGS_8031_SOLO_MODE
-    STAW        (V_OFFSET(UNKNOWN_flags_8031))
+    STAW        (V_OFFSET(perf_mode_flags_8031))
 
     MVIW        (V_OFFSET(midi_solo_max_voice_index_8035)),3
 
@@ -12874,7 +12873,7 @@ solo_mode_apply_510c:
 
 ; Test if solo mode now enabled.
 ; i.e. Moving from Poly to Solo mode.
-    ONIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
+    ONIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     JRE         midi_process_mode_change_poly_now_enabled_51ea
 
 ; Solo Mode now enabled.
@@ -13143,7 +13142,7 @@ reset_solo_mode_selected_voice_modified_3_5253:
     ANI         A,(~PATCH_FLAGS_MODIFIED & 0FFh)
     STAX        (BC)
 
-    OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     CALL        solo_channel_load_patch_516e
     RET
 
@@ -13157,15 +13156,15 @@ input_tone_mix_5267:
     LXI         HL,channel_info_0_8100
 
 ; Disable solo mode, and toggle tone mix.
-    LDAW        (V_OFFSET(UNKNOWN_flags_8031))
+    LDAW        (V_OFFSET(perf_mode_flags_8031))
     ANI         A,~FLAGS_8031_SOLO_MODE
     XRI         A,FLAGS_8031_TONE_MIX
-    STAW        (V_OFFSET(UNKNOWN_flags_8031))
+    STAW        (V_OFFSET(perf_mode_flags_8031))
 
 ; =============================================================================
 tone_mix_apply_5276:
 ; Skip if A & ? != 0.
-    ONIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_TONE_MIX
+    ONIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
     JRE         _tone_mix_disabled_5295
 
     CALL        led_1_tone_mix_on_solo_off_4cdb
@@ -13193,8 +13192,8 @@ _tone_mix_disabled_5295:
 input_write_52a3:
     MVIW        (V_OFFSET(write_button_currently_pressed_8021)),1
     MVI         A,0
-    STAW        (V_OFFSET(MAYBE_patch_index_save_8028))
-    STAW        (V_OFFSET(UNKNOWN_patch_index_8027))
+    STAW        (V_OFFSET(patch_index_write_destination_8028))
+    STAW        (V_OFFSET(patch_index_displayed_8027))
     CALL        led_write_button_pressed_4ca3
     CALL        led_3_all_off_4d09
 
@@ -13208,7 +13207,7 @@ input_write_52a3:
 input_released_write_52bb:
     MVIW        (V_OFFSET(write_button_currently_pressed_8021)),0
     LDAW        (V_OFFSET(patch_index_8026))
-    STAW        (V_OFFSET(UNKNOWN_patch_index_8027))
+    STAW        (V_OFFSET(patch_index_displayed_8027))
     CALL        ui_print_patch_or_tone_mix_5537
     CALL        patch_update_leds_based_on_patch_4c9c
     RET
@@ -13230,7 +13229,7 @@ _write_button_pressed_52ce:
 LAB_52d4:
     CALL        led_write_button_pressed_4ca3
     CALL        led_2_select_off_4cb6
-    MVIW        (V_OFFSET(MAYBE_patch_index_save_8028)),0
+    MVIW        (V_OFFSET(patch_index_write_destination_8028)),0
     RET
 
 ; =============================================================================
@@ -13266,7 +13265,7 @@ patch_value_modified_update_voices_live_52ed:
 
     STAW        (V_OFFSET(patch_index_8026))
     STAW        (V_OFFSET(patch_index_compare_8008))
-    STAW        (V_OFFSET(UNKNOWN_patch_index_8027))
+    STAW        (V_OFFSET(patch_index_displayed_8027))
 
     CALL        patch_update_leds_based_on_patch_4c9c
     CALL        led_4_set_line_select_leds_from_pflags_4d4a
@@ -13935,7 +13934,7 @@ ui_print_patch_or_tone_mix_5537:
 
 ; Is tone mix active?
 ; Skip if bit 3 is set.
-    BIT         FLAGS_8031_TONE_MIX_BIT,(V_OFFSET(UNKNOWN_flags_8031))
+    BIT         FLAGS_8031_TONE_MIX_BIT,(V_OFFSET(perf_mode_flags_8031))
     JRE         ui_print_patch_5541
 
     JMP         ui_print_tone_mix_56a6
@@ -13948,7 +13947,7 @@ ui_print_patch_5541:
     MVIW        (V_OFFSET(ui_current_screen_8052)),UI_SCREEN_PATCH_MAYBE
 
 ; Load preset number?
-    LDAW        (V_OFFSET(UNKNOWN_patch_index_8027))
+    LDAW        (V_OFFSET(patch_index_displayed_8027))
 
 ; Skip if patch index >= 64.
     ONI         A,PATCH_FLAGS_CARTRIDGE
@@ -14141,9 +14140,9 @@ ui_print_tone_mix_56a6:
     CALL        lcd_clear_buffer_and_copy_string_53ef
 
 ; Clamp at 1.
-    NEIW        (V_OFFSET(tone_mix_UNKNOWN_8006)),0      ; Skip if ((V.wa)≠byte)
-    MVIW        (V_OFFSET(tone_mix_UNKNOWN_8006)),1
-    LDAW        (V_OFFSET(tone_mix_UNKNOWN_8006))
+    NEIW        (V_OFFSET(tone_mix_level_8006)),0      ; Skip if ((V.wa)≠byte)
+    MVIW        (V_OFFSET(tone_mix_level_8006)),1
+    LDAW        (V_OFFSET(tone_mix_level_8006))
 
 ; Convert the tone-mix level (0-7) to ASCII.
     ORI         A,30h
@@ -14265,7 +14264,7 @@ input_midi_5763:
     JMP         ui_print_patch_or_tone_mix_5537
 
 ; Is solo mode active?
-    BIT         FLAGS_8031_SOLO_MODE_BIT,(V_OFFSET(UNKNOWN_flags_8031))
+    BIT         FLAGS_8031_SOLO_MODE_BIT,(V_OFFSET(perf_mode_flags_8031))
     JMP         ui_midi_basic_reset_cursor_577e
 
     JMP         ui_midi_solo_reset_cursor_57ac
@@ -14582,7 +14581,7 @@ _add_8_6c3f:
     CALL        reset_calibrate_pitch_bend_wheel_input_6d3b
     LXI         HL,patch_buffer_edit_8300
     MVI         D,0
-    MVIW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4)),0FFh
+    MVIW        (V_OFFSET(voice_bitmask_80d4)),0FFh
     CALL        voice_UNKNOWN_7656
 
 ; 0x80 - pitch bend initial value.
@@ -14590,13 +14589,13 @@ _add_8_6c3f:
     MVI         A,80h
     SUBNBW      (V_OFFSET(pitch_bend_value_initial_80eb))
     NEGA
-    STAW        (V_OFFSET(MAYBE_pitch_bend_initial_polarity_80f2))
+    STAW        (V_OFFSET(pitch_bend_centre_offset_80f2))
 
 ; If the previous subtraction operation carried, set bit 7.
     SKN         CY
-    ORIW        (V_OFFSET(MAYBE_pitch_bend_initial_polarity_80f2)),80h
+    ORIW        (V_OFFSET(pitch_bend_centre_offset_80f2)),80h
 
-    MVIW        (V_OFFSET(UNKNOWN_pitch_bend_80f1)),80h
+    MVIW        (V_OFFSET(midi_pitch_bend_last_sent_80f1)),80h
 
 ; Restore MKL.
     POP         V
@@ -14615,11 +14614,11 @@ MAYBE_voice_data_reset_6c92:
     LXI         DE,UNKNOWN_voice_data_pointers_7dde
 
 ; Reset voice number to 0 for loop.
-    MVIW        (V_OFFSET(MAYBE_voice_number_80d3)),0
+    MVIW        (V_OFFSET(voice_number_80d3)),0
 
 _reset_voice_loop_6c9b:
 ; Store the voice number in HL+0.
-    LDAW        (V_OFFSET(MAYBE_voice_number_80d3))
+    LDAW        (V_OFFSET(voice_number_80d3))
     DW 00BFh   ;    STAX        (HL+VOICE_INFO_8640_0_VOICE_NUMBER)
 
     LDEAX       (DE++)
@@ -14630,7 +14629,7 @@ _reset_voice_loop_6c9b:
     LXI         EA,patch_buffer_edit_8300
     STEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
 
-    LXI         EA,unknown_voice_data_8600
+    LXI         EA,channel_lfo_state_8600
     STEAX       (HL+VOICE_INFO_8640_7_PTR_TO_8600)
 
     MVI         A,1Dh
@@ -14667,7 +14666,7 @@ _reset_voice_loop_6c9b:
     JR          _store_c_in_hl_plus_15_6cf6
 
 ; Skip if voice number is odd.
-    ONIW        (V_OFFSET(MAYBE_voice_number_80d3)),1
+    ONIW        (V_OFFSET(voice_number_80d3)),1
     JR          _store_c_in_hl_plus_15_6cf6
 
 ; Voice number is odd.
@@ -14694,8 +14693,8 @@ _store_c_in_hl_plus_15_6cf6:
 ; Increment the voice number, then check if bit 3 is set, indicating
 ; that the next voice number after incrementing is 8, indicating
 ; the process is complete. If so, return.
-    INRW        (V_OFFSET(MAYBE_voice_number_80d3))
-    BIT         3,(V_OFFSET(MAYBE_voice_number_80d3))
+    INRW        (V_OFFSET(voice_number_80d3))
+    BIT         3,(V_OFFSET(voice_number_80d3))
     JRE         _reset_voice_loop_6c9b
 
     RET
@@ -14704,7 +14703,7 @@ _store_c_in_hl_plus_15_6cf6:
 ; B: Unknown flag. 0xFF on reset, 0 otherwise.
 ; =============================================================================
 voice_resets_8600_array_6d0e:
-    LXI         HL,unknown_voice_data_8600
+    LXI         HL,channel_lfo_state_8600
 
     MVI         C,3
 _loop_6d13:
@@ -14924,8 +14923,8 @@ upd933_check_irq_dca_6dc3:
     CALL        upd933_send_data_at_hl_voice_no_in_b_743a
     CALL        upd933_send_data_at_hl_voice_no_in_b_743a
     POP         HL
-    SHLD        (unknown_pointer_80e1)
-    SHLD        (unknown_pointer_80e3)
+    SHLD        (MAYBE_pointer_to_voice_group_lead_80e1)
+    SHLD        (MAYBE_pointer_to_dca_irq_voice_80e3)
 
     LDAX        (HL+VOICE_INFO_8640_13_FLAGS_UNKNOWN)
     ONI         A,VOICE_INFO_8640_13_8
@@ -14947,7 +14946,7 @@ upd933_check_irq_dca_6dc3:
 
     DW 00AFh   ;    LDAX        (HL+00h)
     ONI         A,1
-    SHLD        (unknown_pointer_80e1)
+    SHLD        (MAYBE_pointer_to_voice_group_lead_80e1)
 
 LAB_6e2e:
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
@@ -14964,12 +14963,12 @@ LAB_6e2e:
     PUSH        HL
     LDEAX       (HL+VOICE_INFO_8640_3_PTR_TO_TONE_MIX_VOICE)
     DMOV        HL,EA
-    SHLD        (unknown_pointer_80e1)
+    SHLD        (MAYBE_pointer_to_voice_group_lead_80e1)
     POP         HL
     JR          LAB_6e4c
 
 LAB_6e48:
-    SHLD        (unknown_pointer_80e1)
+    SHLD        (MAYBE_pointer_to_voice_group_lead_80e1)
 
 LAB_6e4c:
     LDAX        (HL+VOICE_INFO_8640_13_FLAGS_UNKNOWN)
@@ -14986,12 +14985,12 @@ LAB_6e4c:
     JR          LAB_6e66
 
 LAB_6e5e:
-    LHLD        (unknown_pointer_80e1)
+    LHLD        (MAYBE_pointer_to_voice_group_lead_80e1)
     CALL        upd933_UNKNOWN_6f5f
     RET
 
 LAB_6e66:
-    LHLD        (unknown_pointer_80e3)
+    LHLD        (MAYBE_pointer_to_dca_irq_voice_80e3)
     DW 00AFh   ;    LDAX        (HL+00h)
     LXI         HL,upd933_data_UNKNOWN_6ecb
     CALL        upd933_send_register_and_data_at_hl_743b
@@ -15106,13 +15105,13 @@ upd933_note_on_UNKNOWN_6ed0:
     MVI         A,010h
     STAW        (V_OFFSET(intein_intad_pending_flag_80ea))
     MOV         A,E
-    STAW        (V_OFFSET(data_80D6))
+    STAW        (V_OFFSET(voice_incoming_note_80d6))
     MOV         A,D
-    STAW        (V_OFFSET(MAYBE_voice_number_80d3))
+    STAW        (V_OFFSET(voice_number_80d3))
     ANI         A,00000111b
     CALL        voice_get_pointer_to_voice_data_for_voice_number_7cf8
     CALL        clear_voice_counter_index_d_7d83
-    ANIW        (V_OFFSET(UNKNOWN_flags_80e5)),11110111b
+    ANIW        (V_OFFSET(voice_group_flags_80e5)),11110111b
 
 ; Mask all interrupts.
     MOV         A,MKL
@@ -15120,7 +15119,7 @@ upd933_note_on_UNKNOWN_6ed0:
     ORI         MKL,0FFh
 
     CALL        upd933_UNKNOWN_6f22
-    OFFIW       (V_OFFSET(MAYBE_voice_number_80d3)),1
+    OFFIW       (V_OFFSET(voice_number_80d3)),1
     JRE         LAB_6f19
 
 ; By this point HL = 0x8640.
@@ -15155,7 +15154,7 @@ LAB_6f19:
 ; Restore interrupt state.
     POP         V
     MOV         MKL,A
-    BIT         3,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         3,(V_OFFSET(voice_group_flags_80e5))
     CALL        upd933_UNKNOWN_6f5f
     RET
 
@@ -15167,17 +15166,17 @@ upd933_UNKNOWN_6f22:
     OFFI        A,VOICE_INFO_8640_13_1
     JR          LAB_6f31
 
-    LDAW        (V_OFFSET(data_80D6))
+    LDAW        (V_OFFSET(voice_incoming_note_80d6))
     STAX        (HL+VOICE_INFO_8640_D_NOTE_INCOMING)
     JRE         LAB_6f5b
 
 LAB_6f31:
     PUSH        HL
-    ORIW        (V_OFFSET(UNKNOWN_flags_80e5)),8
+    ORIW        (V_OFFSET(voice_group_flags_80e5)),8
     LDAX        (HL+VOICE_INFO_8640_13_FLAGS_UNKNOWN)
     ORI         A,8
     STAX        (HL+VOICE_INFO_8640_13_FLAGS_UNKNOWN)
-    LDAW        (V_OFFSET(data_80D6))
+    LDAW        (V_OFFSET(voice_incoming_note_80d6))
     STAX        (HL+VOICE_INFO_8640_NOTE_UNKNOWN)
     LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
     MVI         B,014h
@@ -15213,7 +15212,7 @@ upd933_UNKNOWN_6f5f:
     PUSH        V
     ORI         MKL,0FFh
 
-    ANIW        (V_OFFSET(UNKNOWN_flags_80e5)),11111000b
+    ANIW        (V_OFFSET(voice_group_flags_80e5)),11111000b
     SHLD        (pointer_to_current_voice_data_80d9)
     CALL        voice_frequency_UNKNOWN_7068
     CALL        upd933_write_voice_frequency_71d1
@@ -15223,11 +15222,11 @@ upd933_UNKNOWN_6f5f:
     JR          _is_tone_mix_enabled_6f8a
 
 ; Line is paired.
-    ORIW        (V_OFFSET(UNKNOWN_flags_80e5)),1
+    ORIW        (V_OFFSET(voice_group_flags_80e5)),1
     PUSH        HL
     LDEAX       (HL+VOICE_INFO_8640_1_PTR_TO_LINE_PAIR_VOICE)
     DMOV        HL,EA
-    SHLD        (UNKNOWN_pointer_to_voice_data_80db)
+    SHLD        (pointer_to_line_pair_voice_80db)
     CALL        voice_frequency_UNKNOWN_7068
     CALL        upd933_write_voice_frequency_71d1
     POP         HL
@@ -15237,7 +15236,7 @@ _is_tone_mix_enabled_6f8a:
     ONI         A,VOICE_INFO_8640_15_TONE_MIX
     JRE         LAB_6fb9
 
-    ORIW        (V_OFFSET(UNKNOWN_flags_80e5)),2
+    ORIW        (V_OFFSET(voice_group_flags_80e5)),2
     PUSH        HL
     LDEAX       (HL+VOICE_INFO_8640_3_PTR_TO_TONE_MIX_VOICE)
     DMOV        HL,EA
@@ -15249,10 +15248,10 @@ _is_tone_mix_enabled_6f8a:
     ONI         A,VOICE_INFO_8640_15_LINE_PAIRED
     JR          LAB_6fb8
 
-    ORIW        (V_OFFSET(UNKNOWN_flags_80e5)),100b
+    ORIW        (V_OFFSET(voice_group_flags_80e5)),100b
     LDEAX       (HL+VOICE_INFO_8640_1_PTR_TO_LINE_PAIR_VOICE)
     DMOV        HL,EA
-    SHLD        (pointer_to_line_pair_voice_80df)
+    SHLD        (pointer_to_tone_mix_line_pair_voice_80df)
     CALL        voice_frequency_UNKNOWN_7068
     CALL        upd933_write_voice_frequency_71d1
 
@@ -15261,24 +15260,24 @@ LAB_6fb8:
 
 LAB_6fb9:
     CALL        upd933_clear_voice_phase_accumulator_71c9
-    BIT         0,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         0,(V_OFFSET(voice_group_flags_80e5))
     JR          LAB_6fc6
 
-    LHLD        (UNKNOWN_pointer_to_voice_data_80db)
+    LHLD        (pointer_to_line_pair_voice_80db)
     CALL        upd933_clear_voice_phase_accumulator_71c9
 
 LAB_6fc6:
-    BIT         1,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         1,(V_OFFSET(voice_group_flags_80e5))
     JR          LAB_6fd0
 
     LHLD        (pointer_to_tone_mix_voice_80dd)
     CALL        upd933_clear_voice_phase_accumulator_71c9
 
 LAB_6fd0:
-    BIT         2,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         2,(V_OFFSET(voice_group_flags_80e5))
     JR          LAB_6fda
 
-    LHLD        (pointer_to_line_pair_voice_80df)
+    LHLD        (pointer_to_tone_mix_line_pair_voice_80df)
     CALL        upd933_clear_voice_phase_accumulator_71c9
 
 LAB_6fda:
@@ -15286,71 +15285,71 @@ LAB_6fda:
     CALL        voice_reset_envelope_flags_UNKNOWN_705d
     CALL        dca_UNKNOWN_71dc
 
-    BIT         0,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         0,(V_OFFSET(voice_group_flags_80e5))
     JR          LAB_6ff1
 
-    LHLD        (UNKNOWN_pointer_to_voice_data_80db)
+    LHLD        (pointer_to_line_pair_voice_80db)
     CALL        voice_reset_envelope_flags_UNKNOWN_705d
     CALL        dca_UNKNOWN_71dc
 
 LAB_6ff1:
-    BIT         1,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         1,(V_OFFSET(voice_group_flags_80e5))
     JR          LAB_6ffe
 
     LHLD        (pointer_to_tone_mix_voice_80dd)
     CALL        voice_reset_envelope_flags_UNKNOWN_705d
     CALL        dca_UNKNOWN_71dc
 LAB_6ffe:
-    BIT         2,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         2,(V_OFFSET(voice_group_flags_80e5))
     JR          LAB_700b
 
-    LHLD        (pointer_to_line_pair_voice_80df)
+    LHLD        (pointer_to_tone_mix_line_pair_voice_80df)
     CALL        voice_reset_envelope_flags_UNKNOWN_705d
     CALL        dca_UNKNOWN_71dc
 
 LAB_700b:
     LHLD        (pointer_to_current_voice_data_80d9)
     CALL        dcw_UNKNOWN_7253
-    BIT         0,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         0,(V_OFFSET(voice_group_flags_80e5))
     JR          LAB_701c
 
-    LHLD        (UNKNOWN_pointer_to_voice_data_80db)
+    LHLD        (pointer_to_line_pair_voice_80db)
     CALL        dcw_UNKNOWN_7253
 
 LAB_701c:
-    BIT         1,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         1,(V_OFFSET(voice_group_flags_80e5))
     JR          LAB_7026
 
     LHLD        (pointer_to_tone_mix_voice_80dd)
     CALL        dcw_UNKNOWN_7253
 LAB_7026:
-    BIT         2,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         2,(V_OFFSET(voice_group_flags_80e5))
     JR          LAB_7030
 
-    LHLD        (pointer_to_line_pair_voice_80df)
+    LHLD        (pointer_to_tone_mix_line_pair_voice_80df)
     CALL        dcw_UNKNOWN_7253
 
 LAB_7030:
     LHLD        (pointer_to_current_voice_data_80d9)
     CALL        dco_UNKNOWN_72d4
-    BIT         0,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         0,(V_OFFSET(voice_group_flags_80e5))
     JR          LAB_7041
 
-    LHLD        (UNKNOWN_pointer_to_voice_data_80db)
+    LHLD        (pointer_to_line_pair_voice_80db)
     CALL        dco_UNKNOWN_72d4
 
 LAB_7041:
-    BIT         1,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         1,(V_OFFSET(voice_group_flags_80e5))
     JR          LAB_704b
 
     LHLD        (pointer_to_tone_mix_voice_80dd)
     CALL        dco_UNKNOWN_72d4
 
 LAB_704b:
-    BIT         2,(V_OFFSET(UNKNOWN_flags_80e5))
+    BIT         2,(V_OFFSET(voice_group_flags_80e5))
     JR          LAB_7055
 
-    LHLD        (pointer_to_line_pair_voice_80df)
+    LHLD        (pointer_to_tone_mix_line_pair_voice_80df)
     CALL        dco_UNKNOWN_72d4
 
 LAB_7055:
@@ -15400,8 +15399,8 @@ LAB_7077:
     ONI         B,08h
     JR          LAB_7092
 
-    LDED        (UNKNOWN_pitch_bend_word_80cf)
-    BIT         FLAGS_80C8_BEND_POLARITY_NEGATIVE_BIT,(V_OFFSET(UNKNOWN_flags_80c8))
+    LDED        (pitch_bend_offset_80cf)
+    BIT         FLAGS_80C8_BEND_POLARITY_NEGATIVE_BIT,(V_OFFSET(pitch_flags_80c8))
     JR          LAB_708f
 
     CALL        subtract_de_from_ea_clamp_at_0_024b
@@ -16018,15 +16017,15 @@ upd933_write_data_in_ea_to_reg_in_c_at_voice_idx_in_hl_733f:
 ; =============================================================================
 FUN_734d:
     CALL        clear_voice_counter_index_d_7d83
-    ORIW        (V_OFFSET(UNKNOWN_flags_80c9)),FLAGS_80C9_10
+    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_10
     JR          note_UNKNOWN_736e
 
 ; =============================================================================
 FUN_7354:
     CALL        clear_voice_counter_array_7d90
-    ORIW        (V_OFFSET(UNKNOWN_flags_80c9)),FLAGS_80C9_10
-    MVIW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4)),0FFh
-    MVIW        (V_OFFSET(MAYBE_voice_number_80d3)),0
+    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_10
+    MVIW        (V_OFFSET(voice_bitmask_80d4)),0FFh
+    MVIW        (V_OFFSET(voice_number_80d3)),0
     MVI         A,0
     JR          note_UNKNOWN_7376
 
@@ -16041,14 +16040,14 @@ note_off_sets_counter_if_midi_UNKNOWN_7363:
 
 ; =============================================================================
 note_off_UNKNOWN_736b:
-    ANIW        (V_OFFSET(UNKNOWN_flags_80c9)),00001111b
+    ANIW        (V_OFFSET(voice_load_flags_80c9)),00001111b
 ; Falls-through below.
 
 ; =============================================================================
 note_UNKNOWN_736e:
-    MVIW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4)),1
+    MVIW        (V_OFFSET(voice_bitmask_80d4)),1
     MOV         A,D
-    STAW        (V_OFFSET(MAYBE_voice_number_80d3))
+    STAW        (V_OFFSET(voice_number_80d3))
     ANI         A,111b
 ; Falls-through below.
 
@@ -16059,7 +16058,7 @@ note_UNKNOWN_7376:
 ; HL: Pointer to voice data (0x8640[voice])
     PUSH        HL
 _loop_737a:
-    BIT         0,(V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    BIT         0,(V_OFFSET(voice_bitmask_80d4))
     JRE         _advance_loop_73b3
 
     CALL        voice_process_envelopes_MAYBE_73d4
@@ -16105,10 +16104,10 @@ _advance_loop_73b3:
     ADINC       L,028h
     ADI         H,1
 
-    INRW        (V_OFFSET(MAYBE_voice_number_80d3))
-    LDAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    INRW        (V_OFFSET(voice_number_80d3))
+    LDAW        (V_OFFSET(voice_bitmask_80d4))
     SLR         A
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    STAW        (V_OFFSET(voice_bitmask_80d4))
     EQI         A,0
     JRE         _loop_737a
 
@@ -16119,7 +16118,7 @@ _advance_loop_73b3:
 ; HL: Voice data (0x8640[voice])
 ; =============================================================================
 voice_set_flags_if_solo_tone_mix_UNKNOWN_73c7:
-    ONIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE | FLAGS_8031_TONE_MIX
+    ONIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE | FLAGS_8031_TONE_MIX
     RET
 
     DI
@@ -16155,7 +16154,7 @@ voice_process_envelopes_MAYBE_73d4:
 
 ; DE = Pointer to Patch buffer edit[DCA1/2 env step end].
     DMOV        DE,EA
-    ONIW        (V_OFFSET(UNKNOWN_flags_80c9)),FLAGS_80C9_10
+    ONIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_10
     JR          _flag_clear_73fb
 
 ; A = env step end.
@@ -16297,7 +16296,7 @@ LAB_746b:
     JRE         LAB_749b
 
 LAB_7478:
-    OFFIW       (V_OFFSET(MAYBE_voice_number_80d3)),1
+    OFFIW       (V_OFFSET(voice_number_80d3)),1
     JR          LAB_749b
 
     PUSH        HL
@@ -16321,7 +16320,7 @@ LAB_7492:
     ANI         D,0c0h
     ORA         D,A
 LAB_749b:
-    BIT         0,(V_OFFSET(MAYBE_voice_number_80d3))
+    BIT         0,(V_OFFSET(voice_number_80d3))
     JR          LAB_74a3
 
     ANI         D,0c0h
@@ -16350,7 +16349,7 @@ LAB_74a3:
     MOV         (upd933_data_waveform_msb_80c3),A
     STEAX       (HL+1Ah)
     LXI         HL,upd933_data_waveform_index_80c2
-    LDAW        (V_OFFSET(MAYBE_voice_number_80d3))
+    LDAW        (V_OFFSET(voice_number_80d3))
     CALL        upd933_send_register_and_data_at_hl_743b
 
 LAB_74d1:
@@ -16358,7 +16357,7 @@ LAB_74d1:
 
 ; Load the voice number, add 2, and mask to perform a modulo operation
 ; so that the voice number is clamped to 0-7.
-    LDAW        (V_OFFSET(MAYBE_voice_number_80d3))
+    LDAW        (V_OFFSET(voice_number_80d3))
     ADI         A,2
     ANI         A,111b
 
@@ -16393,7 +16392,7 @@ _pop_hl_and_exit_7504:
 ; Reached when the partner voice's pitch-modulation enable bit (10h) goes from 1
 ; to 0: clear the uPD933 pitch-modulator register B8h + (voice / 2).
     LXI         HL,UNKNOWN_upd933_data_7527
-    LDAW        (V_OFFSET(MAYBE_voice_number_80d3))
+    LDAW        (V_OFFSET(voice_number_80d3))
     ANI         A,111b
     SLR         A
     CALL        upd933_send_register_and_data_at_hl_743b
@@ -16410,7 +16409,7 @@ LAB_7512:
     SDED        (upd933_data_waveform_msb_80c3)
 
     LXI         HL,upd933_data_waveform_index_80c2
-    LDAW        (V_OFFSET(MAYBE_voice_number_80d3))
+    LDAW        (V_OFFSET(voice_number_80d3))
     CALL        upd933_send_register_and_data_at_hl_743b
 
 _pop_hl_and_exit_7525:
@@ -16451,7 +16450,7 @@ _even_numbered_voice_7536:
 
 LAB_7540:
     MVI         H,20h
-    BIT         FLAGS_80C8_20_BIT,(V_OFFSET(UNKNOWN_flags_80c8))
+    BIT         FLAGS_80C8_20_BIT,(V_OFFSET(pitch_flags_80c8))
     MVI         H,0
     JRE         LAB_757e
 
@@ -16467,7 +16466,7 @@ LAB_7548:
     ONI         A,1
     JR          LAB_7567
 
-    BIT         FLAGS_80C8_20_BIT,(V_OFFSET(UNKNOWN_flags_80c8))
+    BIT         FLAGS_80C8_20_BIT,(V_OFFSET(pitch_flags_80c8))
     JR          LAB_7560
 
     ORI         H,020h
@@ -16481,7 +16480,7 @@ LAB_7560:
     JR          LAB_7576
 
 LAB_7567:
-    BIT         FLAGS_80C8_20_BIT,(V_OFFSET(UNKNOWN_flags_80c8))
+    BIT         FLAGS_80C8_20_BIT,(V_OFFSET(pitch_flags_80c8))
     JR          LAB_7579
 
     DLT         EA,BC
@@ -16622,7 +16621,7 @@ UNKNOWN_loads_value_from_table_75f5:
 
 LAB_7600:
     MOV         A,C
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    STAW        (V_OFFSET(voice_bitmask_80d4))
     MOV         A,D
     OFFI        A,00000100b
     RET
@@ -16649,13 +16648,13 @@ LAB_7617:
 ; =============================================================================
 FUN_761b:
     PUSH        DE
-    ORIW        (V_OFFSET(data_80f3)),00100000b
+    ORIW        (V_OFFSET(MAYBE_voice_load_solo_flags_80f3)),00100000b
     JR          voice_get_ptr_to_patch_indexes_7628
 
 ; =============================================================================
 UNKNOWN_solo_mode_7620:
     PUSH        DE
-    ORIW        (V_OFFSET(data_80f3)),00100000b
+    ORIW        (V_OFFSET(MAYBE_voice_load_solo_flags_80f3)),00100000b
     JRE         LAB_764b
 
 ; =============================================================================
@@ -16705,24 +16704,24 @@ LAB_764b:
 ; HL: ???
 ; =============================================================================
 voice_UNKNOWN_7656:
-    SHLD        (UNKNOWN_pointer_to_patch_data_80d1)
+    SHLD        (voice_load_patch_pointer_80d1)
 
 ; EA = D * 16.
     MOV         A,D
     MVI         B,10h
     MUL         B
 
-    LXI         DE,unknown_voice_data_8600
+    LXI         DE,channel_lfo_state_8600
     DADD        EA,DE
     DMOV        DE,EA
-    SDED        (unknown_pointer_to_8600_array_80d7)
+    SDED        (voice_load_lfo_pointer_80d7)
 
-    MVIW        (V_OFFSET(MAYBE_voice_number_80d3)),0
-    ANIW        (V_OFFSET(UNKNOWN_flags_80c9)),00011100b
+    MVIW        (V_OFFSET(voice_number_80d3)),0
+    ANIW        (V_OFFSET(voice_load_flags_80c9)),00011100b
     DW 00AFh   ;    LDAX        (HL+00h)
     ANI         A,3
     OFFI        A,2
-    ORIW        (V_OFFSET(UNKNOWN_flags_80c9)),FLAGS_80C9_1
+    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_1
     MVI         B,0
     ONI         A,1
     JR          LAB_7684
@@ -16735,35 +16734,35 @@ voice_UNKNOWN_7656:
 
 LAB_7684:
     MOV         A,B
-    STAW        (V_OFFSET(data_80e6))
-    OFFIW       (V_OFFSET(UNKNOWN_flags_80c9)),FLAGS_80C9_1
+    STAW        (V_OFFSET(voice_load_line_2_select_80e6))
+    OFFIW       (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_1
     JR          LAB_768f
 
     CALL        UNKNOWN_upd933_76da
     JR          LAB_76a7
 
 LAB_768f:
-    LDAW        (V_OFFSET(MAYBE_voice_number_80d3))
+    LDAW        (V_OFFSET(voice_number_80d3))
     PUSH        V
-    LDAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    LDAW        (V_OFFSET(voice_bitmask_80d4))
     PUSH        V
     ANI         A,0aah
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    STAW        (V_OFFSET(voice_bitmask_80d4))
     CALL        UNKNOWN_upd933_76da
     POP         V
     ANI         A,055h
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    STAW        (V_OFFSET(voice_bitmask_80d4))
     POP         V
-    STAW        (V_OFFSET(MAYBE_voice_number_80d3))
+    STAW        (V_OFFSET(voice_number_80d3))
     CALL        UNKNOWN_upd933_76da
 LAB_76a7:
-    OFFIW       (V_OFFSET(data_80f3)),020h
+    OFFIW       (V_OFFSET(MAYBE_voice_load_solo_flags_80f3)),020h
     JR          LAB_76be
 
     ONIW        (V_OFFSET(patch_update_voices_live_flag_8024)),1
     CALL        FUN_7354
 LAB_76b1:
-    ANIW        (V_OFFSET(data_80f3)),0
+    ANIW        (V_OFFSET(MAYBE_voice_load_solo_flags_80f3)),0
     MVI         B,03h
 LAB_76b6:
     DCR         B
@@ -16786,12 +16785,12 @@ LAB_76be:
     MOV         A,D
     ANI         A,3
     SLL         A
-    STAW        (V_OFFSET(data_80f3))
+    STAW        (V_OFFSET(MAYBE_voice_load_solo_flags_80f3))
     ADI         A,5
     ANI         A,7
     MOV         D,A
     CALL        FUN_734d
-    LDAW        (V_OFFSET(data_80f3))
+    LDAW        (V_OFFSET(MAYBE_voice_load_solo_flags_80f3))
     MOV         D,A
     CALL        FUN_734d
     JRE         LAB_76b1
@@ -16801,7 +16800,7 @@ UNKNOWN_upd933_76da:
     LXI         HL,voice_data_table_8640
 
 _voice_loop_76dd:
-    BIT         0,(V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    BIT         0,(V_OFFSET(voice_bitmask_80d4))
     JRE         _move_to_next_voice_774f
 
 ; Store interrupt masking.
@@ -16810,16 +16809,16 @@ _voice_loop_76dd:
 ; Mask all interrupts.
     ORI         MKL,0FFh
 
-    LDED        (unknown_pointer_to_8600_array_80d7)
+    LDED        (voice_load_lfo_pointer_80d7)
     DMOV        EA,DE
     STEAX       (HL+7)
-    OFFIW       (V_OFFSET(UNKNOWN_flags_80c9)),FLAGS_80C9_2
+    OFFIW       (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_2
     JR          LAB_7712
 
-    ORIW        (V_OFFSET(UNKNOWN_flags_80c9)),FLAGS_80C9_2
+    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_2
 
     PUSH        HL
-    LHLD        (UNKNOWN_pointer_to_patch_data_80d1)
+    LHLD        (voice_load_patch_pointer_80d1)
     LDAX        (HL+4)
     STAX        (DE+1)
     LDEAX       (HL+6)
@@ -16831,46 +16830,46 @@ _voice_loop_76dd:
     POP         HL
 
 LAB_7712:
-    ANIW        (V_OFFSET(UNKNOWN_flags_80c9)),11110011b
+    ANIW        (V_OFFSET(voice_load_flags_80c9)),11110011b
     LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
-    LDED        (UNKNOWN_pointer_to_patch_data_80d1)
+    LDED        (voice_load_patch_pointer_80d1)
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
     ANI         A,~VOICE_INFO_8640_15_USES_LINE_2_PARAMS
     OFFI        A,VOICE_INFO_8640_15_LINE_PAIRED
     JR          LAB_772a
 
-    BIT         0,(V_OFFSET(UNKNOWN_flags_80c9))
+    BIT         0,(V_OFFSET(voice_load_flags_80c9))
     JR          LAB_7730
 
     CALL        FUN_7608
     JR          LAB_772e
 
 LAB_772a:
-    OFFIW       (V_OFFSET(UNKNOWN_flags_80c9)),FLAGS_80C9_1
+    OFFIW       (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_1
     JR          LAB_7730
 
 LAB_772e:
     XRI         A,80h
 
 LAB_7730:
-    BIT         0,(V_OFFSET(MAYBE_voice_number_80d3))
+    BIT         0,(V_OFFSET(voice_number_80d3))
     JR          LAB_7737
 
-    BIT         0,(V_OFFSET(data_80e6))
+    BIT         0,(V_OFFSET(voice_load_line_2_select_80e6))
     JR          LAB_773c
 
     JR          LAB_773a
 
 LAB_7737:
-    BIT         1,(V_OFFSET(data_80e6))
+    BIT         1,(V_OFFSET(voice_load_line_2_select_80e6))
     JR          LAB_773c
 
 LAB_773a:
     ORI         A,VOICE_INFO_8640_15_USES_LINE_2_PARAMS
 LAB_773c:
     STAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
-    LDED        (UNKNOWN_pointer_to_patch_data_80d1)
+    LDED        (voice_load_patch_pointer_80d1)
     DMOV        EA,DE
     STEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
 
@@ -16885,10 +16884,10 @@ _move_to_next_voice_774f:
 ; Add 1 to H if this carries.
     ADINC       L,28h
     ADI         H,1
-    INRW        (V_OFFSET(MAYBE_voice_number_80d3))
-    LDAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    INRW        (V_OFFSET(voice_number_80d3))
+    LDAW        (V_OFFSET(voice_bitmask_80d4))
     SLR         A
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    STAW        (V_OFFSET(voice_bitmask_80d4))
     EQI         A,0
     JRE         _voice_loop_76dd
 
@@ -16924,7 +16923,7 @@ UNKNOWN_called_per_channel_7776:
 ; DE = Voice index * 16.
     MVI         B,10h
     MUL         B
-    LXI         DE,unknown_voice_data_8600
+    LXI         DE,channel_lfo_state_8600
     DADD        EA,DE
     DMOV        DE,EA
 
@@ -16965,7 +16964,7 @@ FUN_77a0:
     EQI         A,04h
     JR          LAB_77ae
 
-    LDAW        (V_OFFSET(tone_mix_UNKNOWN_8005))
+    LDAW        (V_OFFSET(tone_mix_level_attenuation_8005))
     CALL        UNKNOWN_loop_over_voices_780b
     JR          LAB_77b5
 
@@ -16985,7 +16984,7 @@ LAB_77b5:
     MOV         C,A
 
     MVI         A,0FFh
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    STAW        (V_OFFSET(voice_bitmask_80d4))
     LXI         HL,voice_data_table_8640
 
 ; Save interrupt mask state, and mask interrupts.
@@ -16994,7 +16993,7 @@ LAB_77b5:
     ORI         MKL,0FFh
 
 _voice_loop_77c5:
-    BIT         0,(V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    BIT         0,(V_OFFSET(voice_bitmask_80d4))
     JRE         _move_to_next_voice_77f6
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
@@ -17032,10 +17031,10 @@ _move_to_next_voice_77f6:
     ADINC       L,28h
     ADI         H,1
 
-    LDAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    LDAW        (V_OFFSET(voice_bitmask_80d4))
     SLR         A
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
-    EQIW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4)),0
+    STAW        (V_OFFSET(voice_bitmask_80d4))
+    EQIW        (V_OFFSET(voice_bitmask_80d4)),0
     JRE         _voice_loop_77c5
 
 ; Restore interrupt mask state.
@@ -17047,7 +17046,7 @@ _move_to_next_voice_77f6:
 UNKNOWN_loop_over_voices_780b:
     MOV         C,A
     MVI         A,11001100b
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    STAW        (V_OFFSET(voice_bitmask_80d4))
     LXI         HL,voice_data_table_8640
 
 ; Save interrupt mask state, and mask interrupts.
@@ -17056,7 +17055,7 @@ UNKNOWN_loop_over_voices_780b:
     ORI         MKL,0FFh
 
 _voice_loop_7819:
-    BIT         0,(V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    BIT         0,(V_OFFSET(voice_bitmask_80d4))
     JR          _move_to_next_voice_782d
 
     MOV         A,C
@@ -17080,10 +17079,10 @@ _move_to_next_voice_782d:
     ADINC       L,28h
     ADI         H,1
 
-    LDAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    LDAW        (V_OFFSET(voice_bitmask_80d4))
     SLR         A
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
-    EQIW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4)),0
+    STAW        (V_OFFSET(voice_bitmask_80d4))
+    EQIW        (V_OFFSET(voice_bitmask_80d4)),0
     JRE         _voice_loop_7819
 
 ; Restore interrupt mask state.
@@ -17097,7 +17096,7 @@ _move_to_next_voice_782d:
 ; =============================================================================
 FUN_7842:
     MOV         A,E
-    STAW        (V_OFFSET(data_80D6))
+    STAW        (V_OFFSET(voice_incoming_note_80d6))
 
 ; Save MKL, mask interrupts.
     MOV         A,MKL
@@ -17147,7 +17146,7 @@ UNKNOWN_voice_7878:
     LDAX        (HL+VOICE_INFO_8640_NOTE_UNKNOWN)
     STAX        (HL+VOICE_INFO_8640_A_NOTE_TARGET)
 
-    LDAW        (V_OFFSET(data_80D6))
+    LDAW        (V_OFFSET(voice_incoming_note_80d6))
     STAX        (HL+VOICE_INFO_8640_NOTE_UNKNOWN)
 
     LDAX        (HL+VOICE_INFO_8640_14_FLAGS_UNKNOWN)
@@ -17198,7 +17197,7 @@ LAB_78b0:
 
 LAB_78bd:
     LDAX        (HL+VOICE_INFO_8640_A_NOTE_TARGET)
-    EQAW        (V_OFFSET(data_80D6))
+    EQAW        (V_OFFSET(voice_incoming_note_80d6))
     JR          LAB_78c9
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
@@ -17212,7 +17211,7 @@ LAB_78c9:
     ONI         A,010h
     JR          LAB_78de
 
-    LDAW        (V_OFFSET(data_80D6))
+    LDAW        (V_OFFSET(voice_incoming_note_80d6))
     MOV         C,A
     LDAX        (HL+VOICE_INFO_8640_A_NOTE_TARGET)
     GTA         C,A
@@ -17226,7 +17225,7 @@ LAB_78d7:
 
 LAB_78de:
     LDAX        (HL+0ah)
-    GTAW        (V_OFFSET(data_80D6))
+    GTAW        (V_OFFSET(voice_incoming_note_80d6))
     JR          LAB_78ff
 
 LAB_78e4:
@@ -17234,7 +17233,7 @@ LAB_78e4:
     ADI         A,1
     STAX        (HL+0bh)
 LAB_78ea:
-    LDAW        (V_OFFSET(data_80D6))
+    LDAW        (V_OFFSET(voice_incoming_note_80d6))
     STAX        (HL+0ah)
     LDEAX       (HL+14)
     DSLR        EA
@@ -17248,12 +17247,12 @@ LAB_78ea:
 LAB_78ff:
     LDAX        (HL+0ah)
     STAX        (HL+0bh)
-    LDAW        (V_OFFSET(data_80D6))
+    LDAW        (V_OFFSET(voice_incoming_note_80d6))
     STAX        (HL+0ah)
 LAB_7907:
     MVI         A,0
     STAX        (HL+010h)
-    LDAW        (V_OFFSET(data_80D6))
+    LDAW        (V_OFFSET(voice_incoming_note_80d6))
     STAX        (HL+0dh)
     LDAX        (HL+0bh)
     MOV         C,A
@@ -17265,7 +17264,7 @@ LAB_7907:
     JR          LAB_7928
 
 LAB_7921:
-    LDAW        (V_OFFSET(data_80D6))
+    LDAW        (V_OFFSET(voice_incoming_note_80d6))
     STAX        (HL+0dh)
     CALL        porta_UNKNOWN_70dd
 
@@ -17301,7 +17300,7 @@ UNKNOWN_porta_7938:
     LXI         HL,voice_data_table_8640
 
 _voice_loop_7943:
-    BIT         0,(V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    BIT         0,(V_OFFSET(voice_bitmask_80d4))
     JR          _move_to_next_voice_795d
 
     DI
@@ -17330,10 +17329,10 @@ _move_to_next_voice_795d:
     ADINC       L,28h
     ADI         H,1
 
-    LDAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    LDAW        (V_OFFSET(voice_bitmask_80d4))
     SLR         A
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
-    EQIW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4)),0
+    STAW        (V_OFFSET(voice_bitmask_80d4))
+    EQIW        (V_OFFSET(voice_bitmask_80d4)),0
     JRE         _voice_loop_7943
 
     RET
@@ -17367,7 +17366,7 @@ voice_vibrato_on_off_UNKNOWN_7978:
     LXI         HL,voice_data_table_8640
 
 _voice_loop_7983:
-    BIT         0,(V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    BIT         0,(V_OFFSET(voice_bitmask_80d4))
     JR          _move_to_next_voice_799d
 
     DI
@@ -17396,10 +17395,10 @@ _move_to_next_voice_799d:
     ADINC       L,28h
     ADI         H,1
 
-    LDAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    LDAW        (V_OFFSET(voice_bitmask_80d4))
     SLR         A
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
-    EQIW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4)),0
+    STAW        (V_OFFSET(voice_bitmask_80d4))
+    EQIW        (V_OFFSET(voice_bitmask_80d4)),0
     JRE         _voice_loop_7983
 
     RET
@@ -17458,7 +17457,7 @@ pitch_bend_range_modified_79d0:
 _store_and_exit_79e2:
     DI
     SDED        (pitch_bend_increment_80c0)
-    ORIW        (V_OFFSET(UNKNOWN_flags_80c8)),FLAGS_80C8_8
+    ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_8
     EI
     RET
 
@@ -17471,13 +17470,13 @@ UNKNOWN_master_tune_79f0:
     DMOV        DE,EA
     MOV         A,D
     ANI         D,7Fh
-    ANIW        (V_OFFSET(UNKNOWN_flags_80c8)),~FLAGS_80C8_20
+    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_20
     OFFI        A,FLAGS_80C8_80
-    ORIW        (V_OFFSET(UNKNOWN_flags_80c8)),FLAGS_80C8_20
+    ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_20
     SDED        (upd933_data_master_tune_80ca)
 
 ; Loops over each voice?
-    MVIW        (V_OFFSET(MAYBE_voice_number_80d3)),0
+    MVIW        (V_OFFSET(voice_number_80d3)),0
     LXI         HL,voice_data_table_8640
 
 _process_voice_loop_7a07:
@@ -17489,8 +17488,8 @@ _process_voice_loop_7a07:
     ADI         H,1
 
 ; Increment, and test whether the voice number index has reached 8 (bit 3).
-    INRW        (V_OFFSET(MAYBE_voice_number_80d3))
-    BIT         3,(V_OFFSET(MAYBE_voice_number_80d3))
+    INRW        (V_OFFSET(voice_number_80d3))
+    BIT         3,(V_OFFSET(voice_number_80d3))
     JR          _process_voice_loop_7a07
 
     RET
@@ -17561,7 +17560,7 @@ _run_full_routine_7a5d:
 ; A = 5 if not in solo mode.
 ; Otherwise currently selected solo midi voice.
     LDAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))
-    ONIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
+    ONIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     MVI         A,5
     MOV         D,A
 
@@ -17589,7 +17588,7 @@ _run_full_routine_7a5d:
     JR          _pitch_bend_wheel_inactive_7a9d
 
 ; Pitch bend wheel is active, value has changed from its initial value.
-    ORIW        (V_OFFSET(MAYBE_pitch_bend_wheel_active_flag_80fe)),1
+    ORIW        (V_OFFSET(pitch_bend_wheel_off_centre_80fe)),1
     MOV         B,A
 ; Reset the incoming MIDI pitch bend value.
     MVI         A,0
@@ -17603,24 +17602,24 @@ _run_full_routine_7a5d:
     CALL        pitch_bend_active_filter_spurious_input_7d69
 
 ; Test whether this flag is set, indicating a valid change.
-    OFFIW       (V_OFFSET(UNKNOWN_flags_80c9)),FLAGS_80C9_PITCH_BEND_ACTIVE
+    OFFIW       (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_PITCH_BEND_ACTIVE
     JRE         _UNKNOWN_calculate_new_pitch_bend_7ac9
 
 ; Pitch bend change was invalid.
-    BIT         FLAGS_80C8_8_BIT,(V_OFFSET(UNKNOWN_flags_80c8))
+    BIT         FLAGS_80C8_8_BIT,(V_OFFSET(pitch_flags_80c8))
     JRE         LAB_7b41
 
 ; Clear this bit, if set.
 ; This bit is set when bend range is changed?
-    ANIW        (V_OFFSET(UNKNOWN_flags_80c8)),~FLAGS_80C8_8
+    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_8
     JRE         LAB_7b09
 
 _pitch_bend_wheel_inactive_7a9d:
-    BIT         0,(V_OFFSET(MAYBE_pitch_bend_wheel_active_flag_80fe))
+    BIT         0,(V_OFFSET(pitch_bend_wheel_off_centre_80fe))
     JR          _reset_pitch_bend_value_7aa5
 
 ; Clear the flag.
-    ANIW        (V_OFFSET(MAYBE_pitch_bend_wheel_active_flag_80fe)),0
+    ANIW        (V_OFFSET(pitch_bend_wheel_off_centre_80fe)),0
     JRE         _UNKNOWN_calculate_new_pitch_bend_7ac9
 
 _reset_pitch_bend_value_7aa5:
@@ -17644,10 +17643,10 @@ _convert_incoming_midi_pitch_bend_value_7ab0:
     DIV         B
     MOV         A,EAL
 
-    ANIW        (V_OFFSET(UNKNOWN_flags_80c8)),~FLAGS_80C8_BEND_POLARITY_NEGATIVE
+    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_BEND_POLARITY_NEGATIVE
     ; Set this flag if the bend polarity is negative.
     OFFIW       (V_OFFSET(midi_pitch_bend_incoming_value_804b)),10000000b
-    ORIW        (V_OFFSET(UNKNOWN_flags_80c8)),FLAGS_80C8_BEND_POLARITY_NEGATIVE
+    ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_BEND_POLARITY_NEGATIVE
 
     JRE         LAB_7b1f
 
@@ -17664,15 +17663,15 @@ _UNKNOWN_calculate_new_pitch_bend_7ac9:
     STAW        (V_OFFSET(pitch_bend_value_current_80f0))
 
     MOV         B,A
-    OFFIW       (V_OFFSET(MAYBE_pitch_bend_initial_polarity_80f2)),10000000b
+    OFFIW       (V_OFFSET(pitch_bend_centre_offset_80f2)),10000000b
     JR          LAB_7ae1
 
-    ADDW        (V_OFFSET(MAYBE_pitch_bend_initial_polarity_80f2))
+    ADDW        (V_OFFSET(pitch_bend_centre_offset_80f2))
     JR          LAB_7aea
 
 LAB_7ae1:
     MVI         A,7Fh
-    ANAW        (V_OFFSET(MAYBE_pitch_bend_initial_polarity_80f2))
+    ANAW        (V_OFFSET(pitch_bend_centre_offset_80f2))
     MOV         C,A
     MOV         A,B
     SUB         A,C
@@ -17698,12 +17697,12 @@ LAB_7aea:
     MOV         A,EAL
     MOV         B,A
 
-    LDAW        (V_OFFSET(UNKNOWN_pitch_bend_80f1))
+    LDAW        (V_OFFSET(midi_pitch_bend_last_sent_80f1))
     NEA         A,B
     JR          LAB_7b09
 
     MOV         A,B
-    STAW        (V_OFFSET(UNKNOWN_pitch_bend_80f1))
+    STAW        (V_OFFSET(midi_pitch_bend_last_sent_80f1))
     CALL        midi_send_pitch_bend_36bd
 
 LAB_7b09:
@@ -17714,13 +17713,13 @@ LAB_7b09:
 
     SUBW        (V_OFFSET(pitch_bend_value_initial_80eb))
     DCR         A
-    ANIW        (V_OFFSET(UNKNOWN_flags_80c8)),~FLAGS_80C8_BEND_POLARITY_NEGATIVE
+    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_BEND_POLARITY_NEGATIVE
     JR          LAB_7b1f
 
 LAB_7b18:
     LDAW        (V_OFFSET(pitch_bend_value_initial_80eb))
     SUB         A,B
-    ORIW        (V_OFFSET(UNKNOWN_flags_80c8)),FLAGS_80C8_BEND_POLARITY_NEGATIVE
+    ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_BEND_POLARITY_NEGATIVE
 
 LAB_7b1f:
     LTI         A,064h
@@ -17737,7 +17736,7 @@ LAB_7b1f:
     DMOV        BC,EA
 
 LAB_7b36:
-    SBCD        (UNKNOWN_pitch_bend_word_80cf)
+    SBCD        (pitch_bend_offset_80cf)
     JR          LAB_7b41
 
 LAB_7b3b:
@@ -17875,8 +17874,8 @@ LAB_7bea:
     JR          LAB_7bfc
 
 LAB_7bee:
-    LDED        (UNKNOWN_pitch_bend_word_80cf)
-    BIT         FLAGS_80C8_BEND_POLARITY_NEGATIVE_BIT,(V_OFFSET(UNKNOWN_flags_80c8))
+    LDED        (pitch_bend_offset_80cf)
+    BIT         FLAGS_80C8_BEND_POLARITY_NEGATIVE_BIT,(V_OFFSET(pitch_flags_80c8))
     JR          _pitch_bend_polarity_is_positive_7bf9
 
 ; Pitch bend polarity is negative.
@@ -17945,10 +17944,10 @@ LAB_7c44:
 LAB_7c4d:
     DMOV        EA,DE
     STEAX       (HL+VOICE_DATA_8600_A)
-    ANIW        (V_OFFSET(UNKNOWN_flags_80c8)),~FLAGS_80C8_1
+    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_1
     DADD        EA,DE
     SKN         CY
-    ORIW        (V_OFFSET(UNKNOWN_flags_80c8)),FLAGS_80C8_1
+    ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_1
     MOV         A,EAH
     MOV         C,A
 
@@ -17957,11 +17956,11 @@ LAB_7c4d:
     JR          _7c6f
 
     MVI         C,0
-    BIT         FLAGS_80C8_1_BIT,(V_OFFSET(UNKNOWN_flags_80c8))
+    BIT         FLAGS_80C8_1_BIT,(V_OFFSET(pitch_flags_80c8))
     JRE         LAB_7c8e
 
     MVI         C,0FFh
-    ANIW        (V_OFFSET(UNKNOWN_flags_80c8)),~FLAGS_80C8_1
+    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_1
     JRE         LAB_7c8e
 
 _7c6f:
@@ -17969,7 +17968,7 @@ _7c6f:
     ONI         A,100b
     JR          _7c76
 
-    BIT         FLAGS_80C8_1_BIT,(V_OFFSET(UNKNOWN_flags_80c8))
+    BIT         FLAGS_80C8_1_BIT,(V_OFFSET(pitch_flags_80c8))
     JR          LAB_7c8e
 
     JR          LAB_7c7b
@@ -17978,7 +17977,7 @@ _7c76:
     ONI         A,020h
     JR          LAB_7c7f
 
-    BIT         FLAGS_80C8_1_BIT,(V_OFFSET(UNKNOWN_flags_80c8))
+    BIT         FLAGS_80C8_1_BIT,(V_OFFSET(pitch_flags_80c8))
 
 LAB_7c7b:
     XRI         C,0FFh
@@ -18014,7 +18013,7 @@ LAB_7c8e:
 
     DW 00AFh   ;    LDAX        (HL+00h)
     ANI         A,0FEh
-    OFFIW       (V_OFFSET(UNKNOWN_flags_80c8)),FLAGS_80C8_1
+    OFFIW       (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_1
     ORI         A,1
     DW 00BFh   ;    STAX        (HL+00h)
     EI
@@ -18143,7 +18142,7 @@ UNKNOWN_irq_pitch_7d0f:
 ; Otherwise 5 if not in solo mode?
 ; =============================================================================
 UNKNOWN_called_during_irq_7d1d:
-    LDAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    LDAW        (V_OFFSET(voice_bitmask_80d4))
     PUSH        V
     CALL        UNKNOWN_loads_value_from_table_75f5
     NOP
@@ -18151,7 +18150,7 @@ UNKNOWN_called_during_irq_7d1d:
     LXI         HL,voice_data_table_8640
 
 _voice_loop_7d29:
-    BIT         0,(V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    BIT         0,(V_OFFSET(voice_bitmask_80d4))
     JR          LAB_7d47
 
     LDAX        (HL+VOICE_INFO_8640_14_FLAGS_UNKNOWN)
@@ -18165,16 +18164,16 @@ _move_to_next_voice_7d32:
     ADI         H,1
 
     INR         C
-    LDAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    LDAW        (V_OFFSET(voice_bitmask_80d4))
     SLR         A
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    STAW        (V_OFFSET(voice_bitmask_80d4))
 
 ; Once all 8 voices have been looped over, exit.
     ONI         C,1000b
     JR          _voice_loop_7d29
 
     POP         V
-    STAW        (V_OFFSET(UNKNOWN_voice_number_bitmask_80D4))
+    STAW        (V_OFFSET(voice_bitmask_80d4))
     RET
 
 LAB_7d47:
@@ -18261,11 +18260,11 @@ _value_lower_7d73:
     INRW        (V_OFFSET(pitch_bend_value_new_80ef))
 
 _exit_flag_on_7d7b:
-    ORIW        (V_OFFSET(UNKNOWN_flags_80c9)),FLAGS_80C9_PITCH_BEND_ACTIVE
+    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_PITCH_BEND_ACTIVE
     RET
 
 _exit_flag_off_7d7f:
-    ANIW        (V_OFFSET(UNKNOWN_flags_80c9)),(~FLAGS_80C9_PITCH_BEND_ACTIVE & 0FFh)
+    ANIW        (V_OFFSET(voice_load_flags_80c9)),(~FLAGS_80C9_PITCH_BEND_ACTIVE & 0FFh)
     RET
 
 ; =============================================================================
