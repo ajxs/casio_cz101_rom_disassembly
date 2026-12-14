@@ -1765,7 +1765,7 @@ input_dco1_waveform_20df:
     LXI         EA,0
     MOV         EAH,A
     STEAX       (DE+PATCH_DCO1_WAVEFORM_1)
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     JR          _update_ui_and_exit_20ff
 
 _init_button_inactive_20fb:
@@ -1792,7 +1792,7 @@ input_dco2_waveform_2110:
     LXI         DE,patch_buffer_edit_8300
     LXI         EA,0
     STEAX       (DE+PATCH_DCO2_WAVEFORM_1)
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     JR          _update_ui_and_exit_2129
 
 _init_button_inactive_2125:
@@ -1854,7 +1854,7 @@ input_dca1_env_214d:
     MVI         C,10h
     BLOCK
 
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     JR          _initialise_dca_env_ui_2166
 
 _init_button_inactive_2162:
@@ -1938,7 +1938,7 @@ input_dca2_env_21a8:
     MVI         C,10h
     BLOCK
 
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     JR          LAB_21c1
 
 _init_button_inactive_21bd:
@@ -1972,7 +1972,7 @@ input_dcw1_env_21df:
     MVI         C,10h
     BLOCK
 
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     JR          LAB_21f8
 
 init_button_inactive_21f4:
@@ -2007,7 +2007,7 @@ input_dcw2_env_2216:
     MVI         C,10h
     BLOCK
 
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     JR          LAB_222f
 
 LAB_222b:
@@ -2041,7 +2041,7 @@ input_dco1_env_224d:
     MVI         C,10h
     BLOCK
 
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     JR          reset_selected_env_step_2266
 
 init_button_inactive_2262:
@@ -2075,7 +2075,7 @@ input_dco2_env_2284:
     MVI         C,10h
     BLOCK
 
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     JR          reset_selected_env_step_229d
 
 init_button_inactive_2299:
@@ -2109,7 +2109,7 @@ input_dca1_key_follow_22bb:
     LXI         DE,patch_buffer_edit_8300
     LXI         EA,0
     STEAX       (DE+PATCH_DCA1_KEY_FOLLOW)
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     JR          update_led_and_print_ui_22d4
 
 init_button_inactive_22d0:
@@ -2136,7 +2136,7 @@ input_dca2_key_follow_22e3:
     LXI         DE,patch_buffer_edit_8300
     LXI         EA,0
     STEAX       (DE+PATCH_DCA2_KEY_FOLLOW)
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     JR          _update_led_and_print_ui_22fc
 
 _init_button_inactive_22f8:
@@ -2163,7 +2163,7 @@ input_dcw1_key_follow_230b:
     LXI         DE,patch_buffer_edit_8300
     LXI         EA,0
     STEAX       (DE+PATCH_DCW1_KEY_FOLLOW)
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     JR          update_led_and_print_ui_2324
 
 init_button_inactive_2320:
@@ -2190,7 +2190,7 @@ input_dcw2_key_follow_2333:
     LXI         DE,patch_buffer_edit_8300
     LXI         EA,0
     STEAX       (DE+PATCH_DCW2_KEY_FOLLOW)
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     JR          _update_led_and_print_ui_234c
 
 _init_button_inactive_2348:
@@ -2220,7 +2220,7 @@ input_detune_235b:
     STAX        (DE+PATCH_DETUNE_POLARITY)
     STAX        (DE+PATCH_DETUNE_FINE)
     STAX        (DE+PATCH_DETUNE_NOTES)
-    CALL        UNKNOWN_called_when_patch_value_modified_1_52ed
+    CALL        patch_value_modified_update_voices_live_52ed
     JR          _set_cursor_index_and_print_ui_2376
 
 _init_button_inactive_2372:
@@ -2246,7 +2246,7 @@ input_octave_237d:
     DW 00ABh   ;    LDAX        (DE+00h)
     ANI         A,11110011b
     DW 00BBh   ;    STAX        (DE+00h)
-    CALL        UNKNOWN_called_when_patch_value_modified_1_52ed
+    CALL        patch_value_modified_update_voices_live_52ed
     JR          _set_cursor_index_and_print_ui_2396
 
 _init_button_inactive_2392:
@@ -2272,7 +2272,7 @@ input_vibrato_239d:
     MVI         C,9
     BLOCK
 
-    CALL        UNKNOWN_called_when_patch_value_modified_1_52ed
+    CALL        patch_value_modified_update_voices_live_52ed
     CALL        voice_update_vibrato_4db0
     JR          _set_cursor_index_and_print_ui_23b9
 
@@ -2302,7 +2302,7 @@ input_line_select_23c0:
     CALL        patch_copy_from_edit_to_compare_531c
     LDAW        (V_OFFSET(patch_index_8026))
     CALL        patch_set_modified_flag_and_update_indexes_4eb5
-    CALL        reset_solo_mode_selected_voice_modified_UNKNOWN_5231
+    CALL        solo_revert_modified_patch_unselected_channels_5231
     RET
 
 line_select_data_UNKNOWN_23e3:
@@ -2337,7 +2337,7 @@ LAB_23fb:
 
 LAB_23ff:
     STAX        (DE+0Fh)
-    CALL        UNKNOWN_called_when_patch_value_modified_1_52ed
+    CALL        patch_value_modified_update_voices_live_52ed
     CALL        led_4_set_ring_noise_leds_based_on_waveform_4d26
     RET
 
@@ -2364,7 +2364,7 @@ LAB_241c:
 
 LAB_2420:
     STAX        (DE+PATCH_F)
-    CALL        UNKNOWN_called_when_patch_value_modified_1_52ed
+    CALL        patch_value_modified_update_voices_live_52ed
     CALL        led_4_set_ring_noise_leds_based_on_waveform_4d26
     RET
 
@@ -2389,7 +2389,7 @@ input_env_point_end_2429:
     DCX         HL
     STAX        (HL+)
     CALL        UNKNOWN_ui_env_2ca7
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     CALL        ui_env_2a5f
     RET
 
@@ -2428,7 +2428,7 @@ LAB_245a:
 LAB_246a:
     POP         HL
     CALL        UNKNOWN_ui_env_2ca7
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     CALL        ui_env_2a5f
     RET
 
@@ -2530,7 +2530,7 @@ input_up_down_held_env_24d0:
     BIT         UI_FLAGS_BIT_6,(V_OFFSET(ui_flags_8038))
     RET
 
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     RET
 
 ; =============================================================================
@@ -2580,7 +2580,7 @@ release_int1_mask_pop_call_bc_2502:
     CALB
     BIT         UI_FLAGS_BIT_6,(V_OFFSET(ui_flags_8038))
     RET
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     RET
 
 ; =============================================================================
@@ -2597,7 +2597,7 @@ input_up_down_held_waveform_2514:
     BIT         UI_FLAGS_BIT_6,(V_OFFSET(ui_flags_8038))
     RET
 
-    CALL        UNKNOWN_called_when_patch_value_modified_0_52eb
+    CALL        patch_value_modified_reload_voices_52eb
     RET
 
 ; =============================================================================
@@ -2766,7 +2766,7 @@ _bulk_copy_loop_25ca:
     DCR         A
     JR          _bulk_copy_loop_25ca
 
-    CALL        UNKNOWN_patch_4ea3
+    CALL        patch_reload_current_4ea3
     CALL        voice_update_vibrato_4db0
 
 ; @UNSURE: If down button pressed...
@@ -3187,7 +3187,7 @@ LAB_27d2:
     STAX        (DE+1)
 
 ui_detune_modified_exit_27d6:
-    CALL        UNKNOWN_called_when_patch_value_modified_1_52ed
+    CALL        patch_value_modified_update_voices_live_52ed
     CALL        ui_detune_2ae6
     RET
 
@@ -3320,13 +3320,13 @@ vibrato_modified_rate_2862:
     STEAX       (DE+PATCH_LFO_RATE_LSB)
 
 vibrato_modified_287e:
-    CALL        UNKNOWN_called_when_patch_value_modified_1_52ed
+    CALL        patch_value_modified_update_voices_live_52ed
     CALL        ui_print_vibrato_info_2b51
     RET
 
 ; =============================================================================
 UNKNOWN_vibrato_modified_2885:
-    CALL        UNKNOWN_called_when_patch_value_modified_1_52ed
+    CALL        patch_value_modified_update_voices_live_52ed
     CALL        ui_print_vibrato_info_2b51
     CALL        voice_update_vibrato_4db0
     RET
@@ -3377,7 +3377,7 @@ _store_value_28ad:
     CALL        channel_get_selected_solo_channel_pflags_pointer_4d6f
     POP         V
     STAX        (BC)
-    CALL        UNKNOWN_called_when_patch_value_modified_1_52ed
+    CALL        patch_value_modified_update_voices_live_52ed
     CALL        ui_octave_range_2b2e
     RET
 
@@ -3399,7 +3399,7 @@ portamento_time_modified_update_28ce:
     CALL        UNKNOWN_patch_load_41d8
     CALL        channel_get_info_table_ptr_for_selected_solo_voice_479d
     CALL        initialise_channel_info_5094
-    CALL        reset_solo_mode_selected_voice_modified_UNKNOWN_5231
+    CALL        solo_revert_modified_patch_unselected_channels_5231
     CALL        portamento_time_calculate_final_value_7a16
     RET
 
@@ -5492,12 +5492,12 @@ _solo_mode_disabled_321e:
 ; Enable solo mode.
     ORIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
     LXI         HL,channel_info_0_8100
-    CALL        midi_process_mode_change_poly_unknown_UNKNOWN_510c
+    CALL        solo_mode_apply_510c
     RET
 
 ; =============================================================================
 ; @NOTE: Firmware bug, verified in MAME. Unlike the Mono On path, this never
-; loads HL before calling midi_process_mode_change_poly_unknown_UNKNOWN_510c,
+; loads HL before calling solo_mode_apply_510c,
 ; and UNKNOWN_patch_load_41d8 preserves HL. initialise_channel_info_5094 then
 ; runs with HL still at 805Eh (left by the MIDI byte-store code) and treats
 ; the MIDI receive/SysEx state at 805E-8068 as a channel info struct,
@@ -5518,7 +5518,7 @@ midi_process_mode_change_poly_on_322d:
     MVIW        (V_OFFSET(midi_solo_max_voice_index_8035)),3
 
 ; @NOTE: HL is not set here: see the bug note above this routine.
-    CALL        midi_process_mode_change_poly_unknown_UNKNOWN_510c
+    CALL        solo_mode_apply_510c
     RET
 
 ; =============================================================================
@@ -5551,11 +5551,11 @@ _portamento_on_3254:
 
 _store_voice_flags_3257:
     STAX        (BC)
-    CALL        resets_channel_flags_UNKNOWN_50a1
+    CALL        channel_info_update_mode_flags_50a1
     LDAW        (V_OFFSET(midi_incoming_solo_voice_index_8034))
     NEAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))
     JMP         porta_apply_selected_channel_4e17
-    CALL        UNKNOWN_midi_portamento_519b
+    CALL        solo_channel_apply_portamento_519b
     RET
 
 ; =============================================================================
@@ -5697,7 +5697,7 @@ selected_solo_voice_same_as_midi_channel_32f9:
 ; tone mix patch index?
 ; Return if equal.
     EQAW        (V_OFFSET(patch_index_tone_mix_8007))   ; Skip if A == (08007h).
-    CALL        midi_process_prog_change_solo_tone_mix_active_UNKNOWN_4f2d
+    CALL        patch_load_tone_mix_validate_flags_4f2d
     RET
 tone_mix_inactive_3304:
     EQAW        (V_OFFSET(patch_index_8026))
@@ -5957,7 +5957,7 @@ midi_sysex_tone_mix_33fe:
     LTI         A,0ah   ; Skip if (r<byte)
     MVI         A,09h
     STAW        (V_OFFSET(tone_mix_UNKNOWN_8006))
-    CALL        patch_tone_mix_UNKNOWN_5276
+    CALL        tone_mix_apply_5276
     LDAW        (V_OFFSET(tone_mix_UNKNOWN_8006))
     CALL        UNKNOWN_tone_mix_2998
     JRE         midi_sysex_end_336a
@@ -5970,7 +5970,7 @@ disable_tone_mix_MAYBE_341e:
     JRE         midi_sysex_end_336a
 
     ANIW        (V_OFFSET(UNKNOWN_flags_8031)),~FLAGS_8031_TONE_MIX
-    CALL        patch_tone_mix_UNKNOWN_5276
+    CALL        tone_mix_apply_5276
     JRE         midi_sysex_end_336a
 
 ; =============================================================================
@@ -6303,26 +6303,26 @@ _rx_patch_reload_if_in_use_35d3:
 
     LDAW        (V_OFFSET(patch_index_channel_0_8029))
     NEAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
-    CALL        midi_sysex_UNKNOWN_voice_0_5162
+    CALL        solo_channel_load_patch_0_5162
 
     LDAW        (V_OFFSET(patch_index_channel_1_802a))
     NEAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
-    CALL        midi_sysex_UNKNOWN_voice_1_5165
+    CALL        solo_channel_load_patch_1_5165
 
     LDAW        (V_OFFSET(patch_index_channel_2_802b))
     NEAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
-    CALL        midi_sysex_UNKNOWN_voice_2_5168
+    CALL        solo_channel_load_patch_2_5168
 
     LDAW        (V_OFFSET(patch_index_channel_3_802c))
     NEAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
-    CALL        midi_sysex_UNKNOWN_voice_3_516b
+    CALL        solo_channel_load_patch_3_516b
 
     JMP         midi_sysex_end_336a
 LAB_360a:
     LDAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
     EQAW        (V_OFFSET(patch_index_8026))
     NEAW        (V_OFFSET(patch_index_tone_mix_8007))
-    CALL        patch_tone_mix_UNKNOWN_5276
+    CALL        tone_mix_apply_5276
     JMP         midi_sysex_end_336a
 
 ; =============================================================================
@@ -9103,7 +9103,7 @@ _cart_disconnected_tone_mix_active_426e:
 
 _is_tone_mix_patch_from_cart_4275:
     OFFIW       (V_OFFSET(patch_index_tone_mix_8007)),PATCH_FLAGS_CARTRIDGE
-    CALL        patch_tone_mix_UNKNOWN_5276
+    CALL        tone_mix_apply_5276
     RET
 
 _cart_disconnected_solo_mode_active_427c:
@@ -12074,7 +12074,7 @@ input_portamento_4e1e:
     PUSH        V
     CALL        midi_send_cc_portamento_36e2
     CALL        channel_get_info_table_ptr_for_selected_solo_voice_479d
-    CALL        resets_channel_flags_UNKNOWN_50a1
+    CALL        channel_info_update_mode_flags_50a1
 
 set_leds_based_on_porta_solo_4e2f:
     LDAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))
@@ -12208,20 +12208,20 @@ patch_load_4e93:
     RET
 
 ; =============================================================================
-UNKNOWN_patch_4ea3:
+patch_reload_current_4ea3:
     LDAW        (V_OFFSET(patch_index_8026))
     CALL        patch_load_validate_flags_UNKNOWN_42a4
     JRE         patch_load_update_indexes_4eb7
 
 ; =============================================================================
-patch_UNKNOWN_4eaa:
+patch_load_channel_0_patch_4eaa:
     LDAW        (V_OFFSET(patch_index_channel_0_8029))
     CALL        patch_load_validate_flags_UNKNOWN_42a4
     STAW        (V_OFFSET(patch_index_channel_0_8029))
     JRE         patch_load_update_indexes_4eb7
 
 ; =============================================================================
-MAYBE_patch_compare_restore_4eb3:
+patch_recall_from_compare_buffer_4eb3:
     LDAW        (V_OFFSET(patch_index_compare_8008))
 
 ; =============================================================================
@@ -12232,8 +12232,8 @@ patch_set_modified_flag_and_update_indexes_4eb5:
 patch_load_update_indexes_4eb7:
     STAW        (V_OFFSET(patch_index_8026))
     STAW        (V_OFFSET(UNKNOWN_patch_index_8027))
-    CALL        UNKNOWN_patch_compare_4ff9
-    CALL        line_select_UNKNOWN_5039
+    CALL        patch_save_compare_index_if_modified_4ff9
+    CALL        patch_load_current_and_apply_5039
     RET
 
 ; =============================================================================
@@ -12343,12 +12343,12 @@ patch_send_midi_prog_change_and_load_4f2a:
     CALL        midi_send_prog_change_369a
 
 ; =============================================================================
-midi_process_prog_change_solo_tone_mix_active_UNKNOWN_4f2d:
+patch_load_tone_mix_validate_flags_4f2d:
     CALL        patch_load_validate_flags_UNKNOWN_42a4
     STAW        (V_OFFSET(patch_index_tone_mix_8007))
 
 ; =============================================================================
-patch_load_tone_mix_UNKNOWN_4f32:
+patch_load_tone_mix_4f32:
     LXI         HL,channel_info_0_8100
     CALL        UNKNOWN_patch_load_41d8
     CALL        initialise_channel_info_5094
@@ -12518,7 +12518,7 @@ input_compare_4fda:
     JR          _patch_modified_4ff3
 
 ; Patch not modified.
-    CALL        MAYBE_patch_compare_restore_4eb3
+    CALL        patch_recall_from_compare_buffer_4eb3
     CALL        voice_update_vibrato_4db0
 
     EQIW        (V_OFFSET(ui_current_screen_8052)),UI_SCREEN_MIDI_SOLO_MODE
@@ -12535,7 +12535,7 @@ _patch_modified_4ff3:
 ; Seems to test if patch index in 08026h is modified.
 ; If so, stores index in 08008h.
 ; =============================================================================
-UNKNOWN_patch_compare_4ff9:
+patch_save_compare_index_if_modified_4ff9:
     LDAW        (V_OFFSET(patch_index_8026))
 
 ; Update this patch index if the patch is modified.
@@ -12637,7 +12637,7 @@ button_check_midi_channel_override_5024:
     RETS
 
 ; =============================================================================
-line_select_UNKNOWN_5039:
+patch_load_current_and_apply_5039:
     CALL        channel_get_info_table_ptr_for_selected_solo_voice_479d
 
 ; Is Solo Mode enabled?
@@ -12648,7 +12648,7 @@ line_select_UNKNOWN_5039:
     CALL        UNKNOWN_solo_mode_patch_load_41f5
 
 LAB_5042:
-    CALL        UNKNOWN_block_copies_patch_into_edit_buffer_5059
+    CALL        patch_copy_from_index_to_edit_buffer_5059
     CALL        initialise_channel_info_5094
     CALL        FUN_50e3
     CALL        patch_update_leds_based_on_patch_4c9c
@@ -12661,7 +12661,7 @@ _solo_mode_disabled_5055:
     JR          LAB_5042
 
 ; =============================================================================
-UNKNOWN_block_copies_patch_into_edit_buffer_5059:
+patch_copy_from_index_to_edit_buffer_5059:
     PUSH        HL
     LXI         DE,patch_buffer_edit_8300
     LDAW        (V_OFFSET(patch_index_8026))
@@ -12729,8 +12729,8 @@ _patch_internal_5090:
 ; HL: Pointer to channel info.
 ; =============================================================================
 initialise_channel_info_5094:
-    CALL        resets_channel_flags_UNKNOWN_50a1
-    CALL        UNKNOWN_writes_voice_index_to_hl_plus_1_50bc
+    CALL        channel_info_update_mode_flags_50a1
+    CALL        channel_init_last_voice_number_50bc
     CALL        channel_init_note_count_and_flags_50da
     CALL        MAYBE_voice_clears_data_in_voice_info_41b3
     RET
@@ -12741,7 +12741,7 @@ initialise_channel_info_5094:
 ; Arguments:
 ; HL: Pointer to channel info?
 ; =============================================================================
-resets_channel_flags_UNKNOWN_50a1:
+channel_info_update_mode_flags_50a1:
 ; Load channel flags pointer into BC.
     CALL        channel_get_flags_ptr_from_info_ptr_4d63
 ; Load channel flags into B.
@@ -12768,7 +12768,7 @@ resets_channel_flags_UNKNOWN_50a1:
 ; =============================================================================
 ; HL: Pointer to voice info?
 ; =============================================================================
-UNKNOWN_writes_voice_index_to_hl_plus_1_50bc:
+channel_init_last_voice_number_50bc:
     CALL        channel_get_index_from_pointer_to_info_50c7
     MOV         A,D
 
@@ -12868,7 +12868,7 @@ input_solo_50fa:
     MVIW        (V_OFFSET(midi_solo_max_voice_index_8035)),3
 
 ; =============================================================================
-midi_process_mode_change_poly_unknown_UNKNOWN_510c:
+solo_mode_apply_510c:
     CALL        UNKNOWN_patch_load_41d8
     CALL        initialise_channel_info_5094
 
@@ -12922,38 +12922,38 @@ midi_solo_mode_voice_switch_3_514f:
     LXI         HL,channel_info_3_8121
     CALL        UNKNOWN_solo_mode_patch_load_41f5
     CALL        initialise_channel_info_5094
-    CALL        solo_voice_load_UNKNOWN_517e
-    CALL        UNKNOWN_midi_portamento_519b
+    CALL        solo_channel_send_patch_to_voices_517e
+    CALL        solo_channel_apply_portamento_519b
     CALL        FUN_51d7
     RET
 
 ; =============================================================================
-midi_sysex_UNKNOWN_voice_0_5162:
+solo_channel_load_patch_0_5162:
     LXI         HL,channel_info_0_8100
 
 ; =============================================================================
-midi_sysex_UNKNOWN_voice_1_5165:
+solo_channel_load_patch_1_5165:
     LXI         HL,channel_info_1_810b
 
 ; =============================================================================
-midi_sysex_UNKNOWN_voice_2_5168:
+solo_channel_load_patch_2_5168:
     LXI         HL,channel_info_2_8116
 
 ; =============================================================================
-midi_sysex_UNKNOWN_voice_3_516b:
+solo_channel_load_patch_3_516b:
     LXI         HL,channel_info_3_8121
 
 ; =============================================================================
-UNKNOWN_midi_solo_voice_516e:
+solo_channel_load_patch_516e:
     CALL        UNKNOWN_solo_mode_patch_load_41f5
     CALL        initialise_channel_info_5094
-    CALL        solo_voice_load_UNKNOWN_517e
-    CALL        UNKNOWN_midi_portamento_519b
+    CALL        solo_channel_send_patch_to_voices_517e
+    CALL        solo_channel_apply_portamento_519b
     CALL        solo_channel_set_vibrato_from_patch_51ae
     RET
 
 ; =============================================================================
-solo_voice_load_UNKNOWN_517e:
+solo_channel_send_patch_to_voices_517e:
     PUSH        HL
     CALL        channel_get_ptr_to_solo_mode_patch_index_4d8d
     LDAX        (BC)
@@ -12974,7 +12974,7 @@ solo_voice_load_UNKNOWN_517e:
     RET
 
 ; =============================================================================
-UNKNOWN_midi_portamento_519b:
+solo_channel_apply_portamento_519b:
     PUSH        HL
     CALL        channel_get_flags_ptr_from_info_ptr_4d63
     LDAX        (BC)
@@ -13052,7 +13052,7 @@ midi_process_mode_change_poly_now_enabled_51ea:
     PUSH        V
     MVIW        (V_OFFSET(currently_selected_solo_midi_channel_8025)),0
 
-    CALL        patch_UNKNOWN_4eaa
+    CALL        patch_load_channel_0_patch_4eaa
     CALL        porta_apply_selected_channel_4e17
     CALL        channel_get_current_solo_midi_channel_flags_and_UNKNOWN_4d9e
 
@@ -13086,7 +13086,7 @@ midi_prog_change_solo_voice_520d:
     RET
 
     STAX        (BC)
-    CALL        UNKNOWN_midi_solo_voice_516e
+    CALL        solo_channel_load_patch_516e
     RET
 
 ; =============================================================================
@@ -13102,7 +13102,7 @@ called_when_selected_solo_voice_updated_521a:
     RET
 
 ; =============================================================================
-reset_solo_mode_selected_voice_modified_UNKNOWN_5231:
+solo_revert_modified_patch_unselected_channels_5231:
     EQIW        (V_OFFSET(currently_selected_solo_midi_channel_8025)),0
     CALL        reset_solo_mode_selected_voice_modified_0_524a
 
@@ -13144,7 +13144,7 @@ reset_solo_mode_selected_voice_modified_3_5253:
     STAX        (BC)
 
     OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
-    CALL        UNKNOWN_midi_solo_voice_516e
+    CALL        solo_channel_load_patch_516e
     RET
 
 ; =============================================================================
@@ -13163,25 +13163,25 @@ input_tone_mix_5267:
     STAW        (V_OFFSET(UNKNOWN_flags_8031))
 
 ; =============================================================================
-patch_tone_mix_UNKNOWN_5276:
+tone_mix_apply_5276:
 ; Skip if A & ? != 0.
     ONIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_TONE_MIX
     JRE         _tone_mix_disabled_5295
 
     CALL        led_1_tone_mix_on_solo_off_4cdb
     MVIW        (V_OFFSET(currently_selected_solo_midi_channel_8025)),0
-    CALL        patch_UNKNOWN_4eaa
+    CALL        patch_load_channel_0_patch_4eaa
     CALL        channel_get_current_solo_midi_channel_flags_and_UNKNOWN_4d9e
     CALL        porta_apply_selected_channel_4e17
     LDAW        (V_OFFSET(patch_index_tone_mix_8007))
     CALL        patch_load_validate_flags_UNKNOWN_42a4
     STAW        (V_OFFSET(patch_index_tone_mix_8007))
-    CALL        patch_load_tone_mix_UNKNOWN_4f32
+    CALL        patch_load_tone_mix_4f32
     RET
 
 _tone_mix_disabled_5295:
     CALL        led_1_tone_mix_off_4ccf
-    CALL        UNKNOWN_patch_4ea3
+    CALL        patch_reload_current_4ea3
     NEIW        (V_OFFSET(ui_current_screen_8052)),UI_SCREEN_TONE_MIX
     CALL        ui_print_patch_or_tone_mix_5537
     RET
@@ -13251,11 +13251,11 @@ print_string_write_select_memory_52e6:
     JRE         LAB_52d4
 
 ; =============================================================================
-UNKNOWN_called_when_patch_value_modified_0_52eb:
+patch_value_modified_reload_voices_52eb:
     MVI         A,0
 
 ; =============================================================================
-UNKNOWN_called_when_patch_value_modified_1_52ed:
+patch_value_modified_update_voices_live_52ed:
     MVI         A,1
     STAW        (V_OFFSET(patch_update_voices_live_flag_8024))
     CALL        patch_copy_from_edit_to_compare_531c
@@ -13281,10 +13281,10 @@ UNKNOWN_called_when_patch_value_modified_1_52ed:
 ; - Line select 1, and DCO2/DCW2/DCA2 screen active.
 ; - Line select 1+1', and DCO2/DCW2/DCA2 screen active.
     CALL        skips_on_return_based_on_ui_screen_and_line_select_2185
-    CALL        MAYBE_patch_compare_restore_4eb3
+    CALL        patch_recall_from_compare_buffer_4eb3
 
 _exit_5311:
-    CALL        reset_solo_mode_selected_voice_modified_UNKNOWN_5231
+    CALL        solo_revert_modified_patch_unselected_channels_5231
     MVIW        (V_OFFSET(patch_update_voices_live_flag_8024)),0
     RET
 
