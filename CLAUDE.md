@@ -96,10 +96,24 @@ authoritative C++ implementation rather than guessing from the mnemonic alone.
 
 ### Instruction stacking
 
-Repeated `MVI reg,imm` instructions targeting the same register only take effect on the first
-instance — later ones are effectively NOPs, but still burn cycles. If a run of near-duplicate `MVI`s to
-the same register looks redundant while reverse-engineering, consider that it may be deliberate timing
-padding rather than a mistake worth "cleaning up" (any such cleanup would also break the checksum).
+In a run of consecutive `MVI A,imm`, only the first one executed loads `A`; the rest are NOPs (the
+L1 flag). The same holds for `LXI HL` and `MVI L` (the L0 flag). No other register stacks. Per MAME
+(`MVI_A_xx`/`LXI_H_w` in `upd7810_opcodes.cpp`), any other opcode clears the flag.
+
+This ROM uses stacking deliberately, in about 40 places, in two ways:
+
+- **Multi-entry stubs.** Each `MVI`/`LXI` in the run is an entry point that loads its own value
+  and runs through the rest unchanged into shared code: e.g. `voice_load_edit_patch_tone_mix_7646`
+  (`MVI A,6`) falling into `voice_load_edit_patch_all_7648` (`MVI A,5`), the patch buttons at
+  `input_patch_1_4e63`, or the `LXI HL` table at `input_up_down_dca1_key_follow_24e2`.
+- **Skip-select.** A skip instruction followed by `MVI A,x` / `MVI A,y` is a two-way select. MAME
+  never runs a skipped opcode's handler, so a skipped first `MVI` doesn't set L1, and the second one
+  executes. The result is A = x when the skip isn't taken and y when it is: e.g.
+  `ONI A,CHANNEL_FLAGS_PORTA` / `MVI A,0` / `MVI A,7Fh` sends CC#65 as 7Fh or 0.
+
+So a "redundant" second `MVI` or `LXI` is an entry point or a select arm, not padding and not dead
+code. Removing it changes behaviour, and also breaks the checksum. Where this isn't obvious from the
+labels, the asm carries an `@NOTE: Instruction stacking` comment; grep for it.
 
 ### Call table
 
@@ -443,3 +457,24 @@ A scan of every `VOICE_INFO_8640_<field>_<mask>` use against the field it is app
 mismatches** — masks are only ever used on their own field.
 
 `@TODO:` no field constants exist for `+24` (the high half of the `+23` word), `+26` or `+27`.
+
+### Voice groups and note-off timing (MAME-confirmed)
+
+- **Line pairs are `n` and `n XOR 5`**: voices 0+5, 1+4, 2+7, 3+6. The allocator hands out slots
+  that `note_slot_to_voice_index_4a63` maps to voices 0,5,2,7,4,1,6,3 (odd slots XOR 4), so
+  adjacent slots form a line pair. Observed: Solo channel 1 drives voices 0 and 5.
+- **`voice_group_set_bitmask_75f5` groups** (D → `voice_bitmask_80d4`): 0-3 = Solo channel N's
+  pair (`21h/84h/12h/48h`), 4 = Tone Mix tone B `CCh` (voices 2,3,6,7), 5 = all `FFh`, 6 = Tone
+  Mix tone A `33h` (voices 0,1,4,5). Observed: CC#65 on channel 1 in Solo sets PORTA on voices
+  0 and 5 only; the Tone Mix level offset (`+25`) lands on voices 2, 3, 6 and 7 only, equal to
+  `tone_mix_level_attenuation_8005` = (9 − level) × 4.
+- **MIDI note-offs release late; keyboard ones don't.** A MIDI note-off goes
+  `note_off_release_voice_4a4a` → `set_counter_for_voice_d_7da7`, which starts a per-voice
+  counter in `voice_counters_array_80f5`; the main tick releases the voice
+  (`note_off_release_voice_d_736b`) a few ticks later, and a note-on to that voice in the
+  meantime cancels it. `note_off_defer_if_midi_7363` picks the path from
+  `current_note_event_origin_8015`.
+- **Solo/Tone Mix glides end at note-off.** Every release runs
+  `voice_end_glide_if_solo_tone_mix_73c7`, which sets `+13` bit 6; the next tick finishes the
+  glide at once. This is why the latent lost-stop bug at `_no_pitch_bend_7bdb` (see its
+  `@NOTE:`) could not be triggered.
