@@ -118,9 +118,9 @@ image. `JMP`, `CALL` and `DW` dispatch-table entries do, as little-endian addres
 This matters when answering "what reaches routine X?". Scanning `casio_cz101_v2.bin` for the
 little-endian bytes of X's address finds only the absolute references and **silently misses every
 relative branch** — and short `JR`/`JRE` hops between adjacent routines are exactly how this ROM
-threads its shared entry points together (`FUN_734d` reaches `note_UNKNOWN_736e` that way, and
-`FUN_7354` reaches the same body further in at `LAB_7376`). A byte scan returning nothing is not
-evidence that nothing reaches the address.
+threads its shared entry points together (`voice_damp_voice_d_734d` reaches `note_UNKNOWN_736e`
+that way, and `voice_damp_all_7354` reaches the same body further in at `LAB_7376`). A byte scan
+returning nothing is not evidence that nothing reaches the address.
 
 The reliable method is to grep the label name in the `.asm`. The source reassembles byte-for-byte and
 every control transfer in it is symbolic — no branch uses a raw numeric target — so every reference in
@@ -338,7 +338,7 @@ offsets `+05..+08` hold a pointer constant across all entries (to `patch_buffer_
 Offset `+14h` is a flags byte. Toggling **Portamento On/Off** on the front panel sets/clears
 **bit 4** in all 8 entries — `VOICE_INFO_8640_14_PORTA`, matching the observed `08h` → `18h`.
 
-Distinct from that, `UNKNOWN_called_during_irq_7d1d` (the loop labelled `_voice_loop_7d29`) walks
+Distinct from that, `voice_set_pitch_bend_flags_7d1d` (the loop labelled `_voice_loop_7d29`) walks
 the same field across all 8 entries setting **bit 3** (`ORI A,08h`) or masking to `11h`, selected by
 a per-voice bitmask in RAM `80D4h` (`voice_bitmask_80d4`, read via `V_OFFSET`) that is shifted right once per iteration — so bit *n*
 of that mask selects voice *n*. Both act on `+14h`, but they are different bits and different code.
@@ -433,9 +433,10 @@ The constants were renamed from `_FREQ_WORD_*` to `_PITCH_WORD_*` (and `_11_FREQ
 Incidentally, a Solo-mode glide drives **two** voice entries with identical ramps (0 and 5 in the
 observed run), not one.
 
-In the routine spanning `LAB_7b6e`–`LAB_7bd3`, register **B holds a working copy of field `+15`**
-and **C a working copy of field `+14`** (see `ANI B,~VOICE_INFO_8640_15_10`). Bit operations on
-B/C there are therefore operating on those fields, not on whatever was last in A.
+In the routine spanning `_glide_start_request_7b6e`–`_no_glide_7bd3`, register **B holds a
+working copy of field `+15`** and **C a working copy of field `+14`** (see
+`ANI B,~VOICE_INFO_8640_15_10`). Bit operations on B/C there are therefore operating on those
+fields, not on whatever was last in A.
 
 A scan of every `VOICE_INFO_8640_<field>_<mask>` use against the field it is applied to found **no
 mismatches** — masks are only ever used on their own field.
