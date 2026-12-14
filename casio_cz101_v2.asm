@@ -1644,7 +1644,7 @@ input_value_up_down_2025:
     DW          input_up_down_env_24ce
     DW          input_up_down_dca2_env_24e5
     DW          input_up_down_env_24ce
-    DW          input_up_down_vibrato_24e5          ; 0xC
+    DW          input_up_down_vibrato_255d          ; 0xC
     DW          input_up_down_octave_2548
     DW          input_up_down_detune_2526
     DW          return_4c35
@@ -1692,11 +1692,11 @@ main_button_hold_check_207a:
 ; Check if the 'Master Tune Down' button is active.
 ; Skips on return if button inactive.
     CALL        button_check_tune_down_501e
-    JR          _button_tune_down_active_501e
+    JR          _button_tune_down_active_2090
 
     JMP         input_master_tune_not_both_active_2589
 
-_button_tune_down_active_501e:
+_button_tune_down_active_2090:
 ; Check if the 'Master Tune Up' button is also active.
 ; Skips on return if button inactive.
     CALL        button_check_tune_up_501b
@@ -2637,7 +2637,7 @@ input_up_down_held_vibrato_2553:
     MVI         A,3
 
 ; =============================================================================
-input_up_down_vibrato_24e5:
+input_up_down_vibrato_255d:
     MVI         A,35h
     CALL        input_reset_btn_hold_unmask_intt1_reset_ft1_2cdd
     CALL        vibrato_modified_27f5
@@ -2929,7 +2929,7 @@ UNKNOWN_dcw_key_follow_268c:
 UNKNOWN_dcw2_key_follow_2690:
     LXI         DE,patch_buffer_edit_8300 + PATCH_DCW2_KEY_FOLLOW
 LAB_2693:
-    LXI         HL,patch_init_data_dcw_UNKNOWN_2693
+    LXI         HL,patch_init_data_dcw_UNKNOWN_2f98
 LAB_2696:
     LDAX        (DE)
     CALL        ui_increment_decrement_max_9_2c77
@@ -4809,7 +4809,7 @@ patch_init_data_dca_UNKNOWN_2f8e:
     DB          045h
     DB          052h
     DB          05Fh
-patch_init_data_dcw_UNKNOWN_2693:
+patch_init_data_dcw_UNKNOWN_2f98:
     DB          00h
     DB          01Fh
     DB          02Ch
@@ -8913,7 +8913,7 @@ MAYBE_voice_clears_data_in_voice_info_41b3:
     DMOV        EA,HL
     EADD        EA,A
     DMOV        DE,EA
-    CALL        copies_8_bytes_0FF00_41d1h
+    CALL        copies_8_bytes_0FF00_41d1
 
     POP         HL
     RET
@@ -8942,7 +8942,7 @@ FUN_41c6:
     RET
 
 ; =============================================================================
-copies_8_bytes_0FF00_41d1h:
+copies_8_bytes_0FF00_41d1:
     MVI         C,7
     LXI         HL,MAYBE_voice_info_init_data_4192
     BLOCK
@@ -9532,7 +9532,7 @@ main_44a7:
     CALL        main_check_midi_channel_override_45fd
     CALL        cartridge_insert_check_424c
     CALL        lcd_update_cursor_and_leds_44eb
-    CALL        main_p_button_check_5006
+    CALL        main_p_button_check_4615
     CALL        check_battery_level_452e
     CALL        main_apo_check_4562
     CALL        power_input_check_4515
@@ -9831,7 +9831,7 @@ _switch_active_4605:
 ; Checks whether the P button is held down
 ; If it's held for 16 cycles, it will copy the preset data into memory.
 ; =============================================================================
-main_p_button_check_5006:
+main_p_button_check_4615:
     CALL        button_check_p_5006
     JR          _p_button_held_461d
 
@@ -10349,16 +10349,16 @@ note_on_dispatch_47db:
     DW          note_on_tone_mix_porta_4894                        ; 0011: PORTA+TONE_MIX
     DW          note_on_solo_mode_48b4                             ; 0100: SOLO
     DW          note_on_solo_mode_48b4                             ; 0101: SOLO+TONE_MIX
-    DW          note_on_solo_mode_porta_48cf                       ; 0110: SOLO+PORTA
-    DW          note_on_solo_mode_porta_48cf                       ; 0111: SOLO+PORTA+TONE_MIX
+    DW          note_on_solo_mode_porta_48d0                       ; 0110: SOLO+PORTA
+    DW          note_on_solo_mode_porta_48d0                       ; 0111: SOLO+PORTA+TONE_MIX
     DW          note_on_basic_mode_steal_voice_4842                ; 1000: NOTE_HELD
     DW          note_on_tone_mix_multiple_voices_4868              ; 1001: NOTE_HELD+TONE_MIX
     DW          note_on_basic_porta_no_free_voices_488c            ; 1010: NOTE_HELD+PORTA
     DW          note_on_solo_mode_porta_on_multiple_voices_4896    ; 1011: NOTE_HELD+PORTA+TONE_MIX
     DW          note_on_solo_mode_multiple_voices_48be             ; 1100: NOTE_HELD+SOLO
     DW          note_on_solo_mode_multiple_voices_48be             ; 1101: NOTE_HELD+SOLO+TONE_MIX
-    DW          note_on_solo_mode_porta_multiple_voices_48be       ; 1110: NOTE_HELD+SOLO+PORTA
-    DW          note_on_solo_mode_porta_multiple_voices_48be       ; 1111: NOTE_HELD+SOLO+PORTA+TONE_MIX
+    DW          note_on_solo_mode_porta_multiple_voices_48d1       ; 1110: NOTE_HELD+SOLO+PORTA
+    DW          note_on_solo_mode_porta_multiple_voices_48d1       ; 1111: NOTE_HELD+SOLO+PORTA+TONE_MIX
 
 ; =============================================================================
 note_off_4800:
@@ -10494,7 +10494,7 @@ note_off_tone_mix_multiple_voices_4872:
     JRE         note_off_remove_queued_note_4854
 
     CALL        note_off_UNKNOWN_4959
-    CALL        channel_note_stack_pop_entry_1_if_active_4995
+    CALL        channel_note_stack_pop_entry_1_if_active_4986
     JRE         note_off_clear_flag_and_exit_UNKNOWN_4850
 
     JRE         note_on_tone_mix_4859
@@ -10548,7 +10548,7 @@ note_off_tone_mix_porta_multiple_voices_48a3:
     CALL        note_off_is_voice_d_holding_note_e_4960
     JRE         note_off_remove_queued_note_4854
 
-    CALL        channel_note_stack_pop_entry_1_if_active_4995
+    CALL        channel_note_stack_pop_entry_1_if_active_4986
     JR          note_off_release_paired_voice_48ad
 
     JR          note_on_UNKNOWN_489b
@@ -10582,7 +10582,7 @@ note_off_solo_mode_multiple_voices_48c5:
     CALL        note_off_is_voice_d_holding_note_e_4960
     JRE         note_off_remove_queued_note_4854
 
-    CALL        channel_note_stack_pop_entry_1_if_active_4995
+    CALL        channel_note_stack_pop_entry_1_if_active_4986
     JRE         note_off_release_paired_voice_48ad
 
     JR          note_on_solo_mode_48b4
@@ -10590,11 +10590,11 @@ note_off_solo_mode_multiple_voices_48c5:
 ; =============================================================================
 ; HL: Channel Info (0x8100).
 ; =============================================================================
-note_on_solo_mode_porta_48cf:
+note_on_solo_mode_porta_48d0:
     JR          note_on_solo_mode_48b4
 
 ; =============================================================================
-note_on_solo_mode_porta_multiple_voices_48be:
+note_on_solo_mode_porta_multiple_voices_48d1:
     JRE         note_on_solo_mode_porta_on_multiple_voices_4896
 
 ; =============================================================================
@@ -10848,7 +10848,7 @@ advance_voice_number_in_d_4977:
 ; Returns:
 ; Skips on return if note not active?
 ; =============================================================================
-channel_note_stack_pop_entry_1_if_active_4995:
+channel_note_stack_pop_entry_1_if_active_4986:
     LDEAX       (HL+CHANNEL_INFO_ACTIVE_NOTE_STACK_1)
     MOV         A,EAL
 ; If note == 0xFF, return.
@@ -11347,7 +11347,7 @@ _input_button_down_table_jumpoff_4b23:
     DW          input_unknown_52c9
     DW          input_select_4f9d
     DW          return_4c35
-    DW          input_patch_1_4e6e
+    DW          input_patch_1_4e63
     DW          input_patch_2_4e65
     DW          input_patch_3_4e67
     DW          input_patch_4_4e69
@@ -11746,7 +11746,7 @@ led_3_update_4d0d:
 ; =============================================================================
 led_4_noise_off_ring_on_4d14:
     ANIW        (V_OFFSET(led_4_state_8017)),~LED_4_RING
-    JR          led_4_noise_off_4d18
+    JR          led_4_noise_off_4d21
 
 ; =============================================================================
 led_4_ring_off_4d18:
@@ -11759,7 +11759,7 @@ led_4_noise_on_ring_off_4d1d:
     JR          led_4_ring_off_4d18
 
 ; =============================================================================
-led_4_noise_off_4d18:
+led_4_noise_off_4d21:
     ORIW        (V_OFFSET(led_4_state_8017)),LED_4_NOISE
     JRE         led_4_update_4ce6
 
@@ -11783,7 +11783,7 @@ led_4_set_ring_noise_leds_based_on_waveform_4d26:
     JRE         led_4_noise_off_ring_on_4d14
 
 _single_line_selected_4d3e:
-    CALL        led_4_noise_off_4d18
+    CALL        led_4_noise_off_4d21
     JRE         led_4_ring_off_4d18
 
 ; =============================================================================
@@ -12103,13 +12103,13 @@ _solo_on_porta_on_4e5a:
     JR          _set_portamento_led_on_and_exit_4e4f
 
 _solo_on_porta_off_4e5e:
-    CALL        UNKNOWN_porta_off_7931
+    CALL        UNKNOWN_porta_off_7936
     JR          _set_portamento_led_off_and_exit_4e56
 
     RET
 
 ; =============================================================================
-input_patch_1_4e6e:
+input_patch_1_4e63:
     MVI         A,0
 
 ; =============================================================================
@@ -12351,7 +12351,7 @@ input_memory_select_cartridge_4f46:
 
 ; Skips if write INACTIVE.
     CALL        button_check_write_5000
-    JR          _write_button_active_4f46
+    JR          _write_button_active_4f68
 
 ; Write button INACTIVE.
 ; Test if Tone Mix ACTIVE.
@@ -12381,7 +12381,7 @@ input_memory_select_cartridge_4f46:
     RET
     JMP         patch_load_send_prog_change_4e8d
 
-_write_button_active_4f46:
+_write_button_active_4f68:
     POP         BC
     BIT         0,(V_OFFSET(write_button_currently_pressed_8021))
     RET
@@ -12627,7 +12627,7 @@ line_select_UNKNOWN_5039:
     CALL        UNKNOWN_solo_mode_patch_load_41f5
 
 LAB_5042:
-    CALL        UNKNOWN_block_copies_patch_into_edit_buffer_5039
+    CALL        UNKNOWN_block_copies_patch_into_edit_buffer_5059
     CALL        initialise_channel_info_5094
     CALL        FUN_50e3
     CALL        patch_update_leds_based_on_patch_4c9c
@@ -12640,7 +12640,7 @@ _solo_mode_disabled_5055:
     JR          LAB_5042
 
 ; =============================================================================
-UNKNOWN_block_copies_patch_into_edit_buffer_5039:
+UNKNOWN_block_copies_patch_into_edit_buffer_5059:
     PUSH        HL
     LXI         DE,patch_buffer_edit_8300
     LDAW        (V_OFFSET(patch_index_8026))
@@ -12709,7 +12709,7 @@ _patch_internal_5090:
 ; =============================================================================
 initialise_channel_info_5094:
     CALL        resets_channel_flags_UNKNOWN_50a1
-    CALL        UNKNOWN_writes_voice_index_to_hl_plus_1_50be
+    CALL        UNKNOWN_writes_voice_index_to_hl_plus_1_50bc
     CALL        channel_init_note_count_and_flags_50da
     CALL        MAYBE_voice_clears_data_in_voice_info_41b3
     RET
@@ -12747,7 +12747,7 @@ resets_channel_flags_UNKNOWN_50a1:
 ; =============================================================================
 ; HL: Pointer to voice info?
 ; =============================================================================
-UNKNOWN_writes_voice_index_to_hl_plus_1_50be:
+UNKNOWN_writes_voice_index_to_hl_plus_1_50bc:
     CALL        channel_get_index_from_pointer_to_info_50c7
     MOV         A,D
 
@@ -12959,7 +12959,7 @@ UNKNOWN_midi_portamento_519b:
     OFFI        A,CHANNEL_FLAGS_PORTA                 ; Skip if (A & byte == 0)
     JRE         _porta_active_51a9
 
-    CALL        UNKNOWN_porta_off_7931
+    CALL        UNKNOWN_porta_off_7936
     POP         HL
     RET
 
@@ -13815,7 +13815,7 @@ _copy_char_loop_54e7:
 
 ; Test if the character is above 020h (ASCII space).
     OFFI        A,11100000b                         ; Skip if result is zero.
-    JR          _store_char_and_increment_54e6
+    JR          _store_char_and_increment_54ee
 
 ; Test if the current character is a control character.
 ; These are used to set the destination 'cursor' location
@@ -13823,7 +13823,7 @@ _copy_char_loop_54e7:
     OFFI        A,00010000b ; Skip if A & 010h == 0.
     JR          _set_destination_cursor_location_54f2
 
-_store_char_and_increment_54e6:
+_store_char_and_increment_54ee:
     STAX        (DE+)
     DCR         C
     JR          _copy_char_loop_54e7
@@ -17261,7 +17261,7 @@ UNKNOWN_porta_off_7934:
     MVI         D,5
 
 ; =============================================================================
-UNKNOWN_porta_off_7931:
+UNKNOWN_porta_off_7936:
     MVI         C,0
 
 UNKNOWN_porta_7938:
