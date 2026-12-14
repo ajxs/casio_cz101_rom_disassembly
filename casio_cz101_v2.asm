@@ -129,13 +129,17 @@ MIDI_SYSEX_FUNCTION_QUERY_PROGRAMMER:                           EQU 4
 
 midi_sysex_function_2_8063:                                     EQU 8063h
 midi_sysex_incoming_header_stage_8064:                          EQU 8064h
-UNKNOWN_midi_sysex_8065:                                        EQU 8065h
+; Set when the channel byte (7n) arrives during a patch receive.
+; The next byte must then be 32h, or the SysEx transfer is aborted.
+midi_sysex_rx_channel_byte_received_8065:                       EQU 8065h
 midi_sysex_function_8066:                                       EQU 8066h
 MAYBE_midi_sysex_patch_pointer_8067:                            EQU 8067h
 MAYBE_midi_sysex_patch_pointer_8068:                            EQU 8068h
 sysex_patch_index_UNKNOWN_8069:                                 EQU 8069h
-unknown_806a:                                                   EQU 806ah
-UNKNOWN_counter_806b:                                           EQU 806bh
+; Patch data arrives over SysEx as nibble pairs, low nibble first.
+; The low nibble is held here until the high nibble completes the byte.
+midi_sysex_rx_low_nibble_806a:                                  EQU 806ah
+button_hold_check_counter_806b:                                 EQU 806bh
 
 pitch_bend_increment_80c0:                                      EQU 80c0h
 upd933_data_waveform_index_80c2:                                EQU 80c2h
@@ -5184,7 +5188,7 @@ midi_sysex_reset_30e3:
     STAW        (V_OFFSET(midi_sysex_function_2_8063))
     STAW        (V_OFFSET(midi_sysex_incoming_header_stage_8064))
     STAW        (V_OFFSET(midi_sysex_function_8066))
-    STAW        (V_OFFSET(UNKNOWN_midi_sysex_8065))
+    STAW        (V_OFFSET(midi_sysex_rx_channel_byte_received_8065))
     STAW        (V_OFFSET(MAYBE_midi_sysex_patch_pointer_8067))
 
     MVIW        (V_OFFSET(MAYBE_midi_sysex_patch_pointer_8068)),88h
@@ -5730,6 +5734,7 @@ _store_value_and_exit_332a:
 ; =============================================================================
 ; Reached when an incoming MIDI data byte is received, and SysEx is active.
 ; This is the main jumpoff for sysex functionality.
+; A: Incoming MIDI data byte.
 ; =============================================================================
 midi_process_message_data_sysex_active_332d:
 ; Skip if ((V.wa)≠byte)
@@ -6157,10 +6162,14 @@ send_patch_byte_loop_351a:
     JMP         midi_sysex_end_336a
 
 ; =============================================================================
+; A: Incoming MIDI data byte.
+; =============================================================================
 midi_sysex_remote_programming_receive_patch_3532:
     PUSH        V
-    OFFIW       (V_OFFSET(UNKNOWN_midi_sysex_8065)),1
-    JRE         LAB_35b9
+
+; Test whether we've already received the MIDI channel byte for this message.
+    OFFIW       (V_OFFSET(midi_sysex_rx_channel_byte_received_8065)),1
+    JRE         _rx_channel_byte_already_received_35b9
 
 ; If the MIDI channel has been overriden in hardware, use this channel
 ; setting instead of the basic MIDI channel.
@@ -6172,22 +6181,25 @@ midi_sysex_remote_programming_receive_patch_3532:
     ORI         A,070h
     MOV         B,A
     POP         V
+; A: Incoming MIDI data byte.
+; B: Masked MIDI channel for comparison.
     NEA         A,B
-    JRE         LAB_35b5
+    JRE         _set_rx_channel_byte_received_35b5
 
 ; MIDI channels not equal.
     LTI         A,010h
     JMP         midi_sysex_end_336a
 
     BIT         0,(V_OFFSET(midi_sysex_incoming_header_stage_8064))
-    JRE         LAB_35b1
+    JRE         _store_incoming_sysex_data_35b1
 
+; Shift the high nibble into the upper 4 bits of the byte.
     SLL         A
     SLL         A
     SLL         A
     SLL         A
     MOV         B,A
-    LDAW        (V_OFFSET(unknown_806a))
+    LDAW        (V_OFFSET(midi_sysex_rx_low_nibble_806a))
     ORA         B,A
     LDAW        (V_OFFSET(midi_sysex_incoming_header_stage_8064))
     SLR         A
@@ -6198,7 +6210,7 @@ midi_sysex_remote_programming_receive_patch_3532:
     STAX        (HL)
 
 LAB_3568:
-    MVIW        (V_OFFSET(UNKNOWN_midi_sysex_8065)),0
+    MVIW        (V_OFFSET(midi_sysex_rx_channel_byte_received_8065)),0
     EQIW        (V_OFFSET(midi_sysex_incoming_header_stage_8064)),0FFh
     JMP         midi_sysex_increment_current_header_stage_3367
 
@@ -6232,26 +6244,28 @@ LAB_3568:
     CALL        led_3_all_off_4d09
     JMP         midi_sysex_end_336a
 
-LAB_35b1:
-    STAW        (V_OFFSET(unknown_806a))
+_store_incoming_sysex_data_35b1:
+    STAW        (V_OFFSET(midi_sysex_rx_low_nibble_806a))
     JRE         LAB_3568
 
-LAB_35b5:
-    MVIW        (V_OFFSET(UNKNOWN_midi_sysex_8065)),1
+_set_rx_channel_byte_received_35b5:
+    MVIW        (V_OFFSET(midi_sysex_rx_channel_byte_received_8065)),1
     RET
 
-LAB_35b9:
+_rx_channel_byte_already_received_35b9:
     POP         V
     EQI         A,32h
     JMP         midi_sysex_end_336a
 
-    MVIW        (V_OFFSET(UNKNOWN_midi_sysex_8065)),0
+    MVIW        (V_OFFSET(midi_sysex_rx_channel_byte_received_8065)),0
 
 ; If the MIDI channel has been overriden in hardware, use this channel
 ; setting instead of the basic MIDI channel.
     LDAW        (V_OFFSET(midi_basic_channel_override_8032))
     BIT         0,(V_OFFSET(midi_basic_channel_overridden_8033))
     LDAW        (V_OFFSET(midi_channel_basic_8000))
+
+; Send the handshake response.
 ; All SysEx transmissions specify the channel by 0x70 + Channel.
 ; Mask these bits when testing the value.
     ORI         A,070h
@@ -9522,12 +9536,12 @@ main_44a7:
     CALL        power_input_check_4515
     CALL        midi_get_incoming_data_and_process_3040
 
-    INRW        (V_OFFSET(UNKNOWN_counter_806b))
-    GTIW        (V_OFFSET(UNKNOWN_counter_806b)),4
+    INRW        (V_OFFSET(button_hold_check_counter_806b))
+    GTIW        (V_OFFSET(button_hold_check_counter_806b)),4
     RET
 
     CALL        main_button_hold_check_207a
-    MVIW        (V_OFFSET(UNKNOWN_counter_806b)),0
+    MVIW        (V_OFFSET(button_hold_check_counter_806b)),0
     RET
 
 ; =============================================================================
