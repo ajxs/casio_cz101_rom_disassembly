@@ -13,7 +13,7 @@ all: ${BIN_OUTPUT}
 clean:
 	rm -f ${BIN_OUTPUT}
 
-${BIN_OUTPUT}:
+${BIN_OUTPUT}: ${INPUT_ASM} preset_patch_rom.bin
 	asl -w -cpu 7810 ${INPUT_ASM} -o casio_cz101_v2.p
 	p2bin -l 0 casio_cz101_v2.p ${BIN_OUTPUT}
 
