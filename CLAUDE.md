@@ -118,9 +118,10 @@ image. `JMP`, `CALL` and `DW` dispatch-table entries do, as little-endian addres
 This matters when answering "what reaches routine X?". Scanning `casio_cz101_v2.bin` for the
 little-endian bytes of X's address finds only the absolute references and **silently misses every
 relative branch** — and short `JR`/`JRE` hops between adjacent routines are exactly how this ROM
-threads its shared entry points together (`voice_damp_voice_d_734d` reaches `note_UNKNOWN_736e`
-that way, and `voice_damp_all_7354` reaches the same body further in at `LAB_7376`). A byte scan
-returning nothing is not evidence that nothing reaches the address.
+threads its shared entry points together (`voice_damp_voice_d_734d` reaches
+`voice_end_envelopes_voice_d_736e` that way, and `voice_damp_all_7354` reaches the same body further
+in at `voice_end_envelopes_bitmask_7376`). A byte scan returning nothing is not evidence that nothing
+reaches the address.
 
 The reliable method is to grep the label name in the `.asm`. The source reassembles byte-for-byte and
 every control transfer in it is symbolic — no branch uses a raw numeric target — so every reference in
