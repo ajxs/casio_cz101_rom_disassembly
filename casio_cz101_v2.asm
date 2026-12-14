@@ -1661,7 +1661,7 @@ input_value_up_down_2025:
     DW          input_up_down_portamento_2566
     DW          return_4c35                         ; 0x14
     DW          return_4c35
-    DW          MAYBE_input_up_down_tone_mix_260c
+    DW          input_up_down_tone_mix_260c
     DW          input_up_down_midi_solo_mode_2622
     DW          input_up_down_midi_2617       ; 0x18
     DW          return_4c35
@@ -1738,7 +1738,7 @@ _button_held_jumpoff_2099:
     DW          input_up_down_held_portamento_time_2568
     DW          return_4c35                                    ; 0x14
     DW          return_4c35
-    DW          MAYBE_input_up_down_held_tone_mix_260e
+    DW          input_up_down_held_tone_mix_260e
     DW          input_up_down_held_midi_solo_mode_2624
     DW          input_up_down_held_midi_2619                   ; 0x18
     DW          return_4c35
@@ -1967,7 +1967,7 @@ input_dcw1_env_21df:
     CALL        set_current_ui_screen_2145
     DB          UI_SCREEN_DCW1_ENV
 
-    LXI         HL,patch_init_data_dcw_UNKNOWN_2fbd
+    LXI         HL,patch_init_data_dcw_2fbd
     LXI         DE,patch_buffer_edit_8300 + PATCH_DCW1_ENV_STEP_END
     MVI         C,10h
     BLOCK
@@ -2002,7 +2002,7 @@ input_dcw2_env_2216:
     CALL        set_current_ui_screen_2145
     DB          UI_SCREEN_DCW2_ENV
 
-    LXI         HL,patch_init_data_dcw_UNKNOWN_2fbd
+    LXI         HL,patch_init_data_dcw_2fbd
     LXI         DE,patch_buffer_edit_8300 + PATCH_DCW2_ENV_STEP_END
     MVI         C,10h
     BLOCK
@@ -2036,7 +2036,7 @@ input_dco1_env_224d:
     CALL        set_current_ui_screen_2145
     DB          UI_SCREEN_DCO1_ENV
 
-    LXI         HL,patch_init_data_dco_UNKNOWN_2fce
+    LXI         HL,patch_init_data_dco_2fce
     LXI         DE,patch_buffer_edit_8300 + PATCH_DCO1_ENV_STEP_END
     MVI         C,10h
     BLOCK
@@ -2070,7 +2070,7 @@ input_dco2_env_2284:
     CALL        set_current_ui_screen_2145
     DB          UI_SCREEN_DCO2_ENV
 
-    LXI         HL,patch_init_data_dco_UNKNOWN_2fce
+    LXI         HL,patch_init_data_dco_2fce
     LXI         DE,patch_buffer_edit_8300 + PATCH_DCO2_ENV_STEP_END
     MVI         C,10h
     BLOCK
@@ -2294,7 +2294,7 @@ input_line_select_23c0:
     DW 00ABh   ;    LDAX        (DE+00h)
     MOV         C,A
     ANI         A,3
-    LXI         HL,line_select_data_UNKNOWN_23e3
+    LXI         HL,line_select_next_value_table_23e3
     LDAX        (HL+A)
     ANI         C,11111100b
     ORA         A,C
@@ -2305,7 +2305,7 @@ input_line_select_23c0:
     CALL        solo_revert_modified_patch_unselected_channels_5231
     RET
 
-line_select_data_UNKNOWN_23e3:
+line_select_next_value_table_23e3:
     DB          1h
     DB          03h
     DB          00h
@@ -2388,7 +2388,7 @@ input_env_point_end_2429:
     LHLD        (env_currently_selected_data_ptr_803e)
     DCX         HL
     STAX        (HL+)
-    CALL        UNKNOWN_ui_env_2ca7
+    CALL        ui_env_update_step_direction_and_sustain_flags_2ca7
     CALL        patch_value_modified_reload_voices_52eb
     CALL        ui_env_2a5f
     RET
@@ -2427,7 +2427,7 @@ LAB_245a:
     STAX        (HL+B)
 LAB_246a:
     POP         HL
-    CALL        UNKNOWN_ui_env_2ca7
+    CALL        ui_env_update_step_direction_and_sustain_flags_2ca7
     CALL        patch_value_modified_reload_voices_52eb
     CALL        ui_env_2a5f
     RET
@@ -2535,38 +2535,38 @@ input_up_down_held_env_24d0:
 
 ; =============================================================================
 input_up_down_dca1_key_follow_24e2:
-    LXI         HL,UNKNOWN_dca_key_follow_2681
+    LXI         HL,dca1_key_follow_modified_2681
 
 ; =============================================================================
 input_up_down_dca2_key_follow_24e5:
-    LXI         HL,UNKNOWN_dca2_key_follow_2685
+    LXI         HL,dca2_key_follow_modified_2685
 
 ; =============================================================================
 input_up_down_dcw1_key_follow_24e8:
-    LXI         HL,UNKNOWN_dcw_key_follow_268c
+    LXI         HL,dcw1_key_follow_modified_268c
 
 ; =============================================================================
 input_up_down_dcw2_key_follow_24eb:
-    LXI         HL,UNKNOWN_dcw2_key_follow_2690
+    LXI         HL,dcw2_key_follow_modified_2690
     PUSH        HL
     MVI         A,35h
     JRE         release_int1_mask_pop_call_bc_2502
 
 ; =============================================================================
 input_up_down_held_dca1_key_follow_24f3:
-    LXI         HL,UNKNOWN_dca_key_follow_2681
+    LXI         HL,dca1_key_follow_modified_2681
 
 ; =============================================================================
 input_up_down_held_dca2_key_follow_24f6:
-    LXI         HL,UNKNOWN_dca2_key_follow_2685
+    LXI         HL,dca2_key_follow_modified_2685
 
 ; =============================================================================
 input_up_down_held_dcw1_key_follow_24f9:
-    LXI         HL,UNKNOWN_dcw_key_follow_268c
+    LXI         HL,dcw1_key_follow_modified_268c
 
 ; =============================================================================
 input_up_down_held_dcw2_key_follow_24fc:
-    LXI         HL,UNKNOWN_dcw2_key_follow_2690
+    LXI         HL,dcw2_key_follow_modified_2690
     PUSH        HL
     MVI         A,1Ah
 
@@ -2592,7 +2592,7 @@ input_up_down_held_waveform_2514:
     MVI         A,1Ah
     CALL        input_reset_btn_hold_unmask_intt1_reset_ft1_2cdd
     ANIW        (V_OFFSET(ui_flags_8038)),~UI_FLAGS_40
-    CALL        edit_waveform_UNKNOWN_26b4
+    CALL        edit_waveform_inc_dec_26b4
 
     BIT         UI_FLAGS_BIT_6,(V_OFFSET(ui_flags_8038))
     RET
@@ -2618,7 +2618,7 @@ input_up_down_held_detune_2529:
 
 LAB_253a:
     CALL        input_reset_btn_hold_unmask_intt1_reset_ft1_2cdd
-    CALL        ui_detune_modified_UNKNOWN_276e
+    CALL        ui_detune_modified_276e
     RET
 
     ANIW        (V_OFFSET(ui_flags_8037)),11111110b
@@ -2679,7 +2679,7 @@ input_up_down_key_transpose_257c:
 input_up_down_held_key_transpose_257e:
     MVI         A,1Ah
     CALL        input_reset_btn_hold_unmask_intt1_reset_ft1_2cdd
-    CALL        key_transpose_increment_decrement_UNKNOWN_28f0
+    CALL        key_transpose_modified_28f0
     RET
 
 ; =============================================================================
@@ -2690,7 +2690,7 @@ input_master_tune_inactive_2587:
 input_master_tune_not_both_active_2589:
     MVI         A,5
     CALL        input_reset_btn_hold_unmask_intt1_reset_ft1_2cdd
-    CALL        master_tune_inc_dec_UNKNOWN_294e
+    CALL        master_tune_inc_dec_294e
     RET
 
 ; =============================================================================
@@ -2825,14 +2825,14 @@ _bulk_copy_loop_2602:
     JRE         _exit_25db
 
 ; =============================================================================
-MAYBE_input_up_down_tone_mix_260c:
+input_up_down_tone_mix_260c:
     MVI         A,35h
 
 ; =============================================================================
-MAYBE_input_up_down_held_tone_mix_260e:
+input_up_down_held_tone_mix_260e:
     MVI         A,1Ah
     CALL        input_reset_btn_hold_unmask_intt1_reset_ft1_2cdd
-    CALL        UNKNOWN_tone_mix_2987
+    CALL        tone_mix_level_inc_dec_2987
     RET
 
 ; =============================================================================
@@ -2874,13 +2874,13 @@ input_up_down_env_262d:
 ; Env step not end.
     LDAW        (V_OFFSET(ui_env_level_print_value_803c))
     CALL        ui_increment_decrement_max_63_2c7a
-    CALL        MAYBE_ui_env_convert_level_to_serialisable_value_2d8e
+    CALL        ui_env_convert_level_from_0_99_range_2d8e
     MOV         C,A
     CALL        get_ptr_to_currently_selected_env_step_data_2c90
     INX         HL
     OFFIW       (V_OFFSET(MAYBE_env_currently_selected_level_803b)),80h
     ORI         C,10000000b
-    CALL        UNKNOWN_ui_env_2673
+    CALL        ui_env_set_modified_flag_if_value_changed_2673
     MOV         A,C
     STAX        (HL+B)
     DCX         HL
@@ -2889,10 +2889,10 @@ input_up_down_env_262d:
 _cursor_index_is_0_2658:
     LDAW        (V_OFFSET(ui_env_rate_print_value_803d))
     CALL        ui_increment_decrement_max_63_2c7a
-    CALL        UNKNOWN_ui_env_rate_2d70
+    CALL        ui_env_convert_rate_from_0_99_range_2d70
     MOV         C,A
     CALL        get_ptr_to_currently_selected_env_step_data_2c90
-    CALL        UNKNOWN_ui_env_2673
+    CALL        ui_env_set_modified_flag_if_value_changed_2673
     MOV         A,C
     STAX        (HL+B)
 
@@ -2900,12 +2900,12 @@ LAB_2669:
     BIT         UI_FLAGS_BIT_6,(V_OFFSET(ui_flags_8038))
     RET
 
-    CALL        UNKNOWN_ui_env_2ca7
+    CALL        ui_env_update_step_direction_and_sustain_flags_2ca7
     CALL        ui_env_2a5f
     RET
 
 ; =============================================================================
-UNKNOWN_ui_env_2673:
+ui_env_set_modified_flag_if_value_changed_2673:
     PUSH        BC
     ANI         C,7Fh
     LDAX        (HL+B)
@@ -2916,27 +2916,27 @@ UNKNOWN_ui_env_2673:
     RET
 
 ; =============================================================================
-UNKNOWN_dca_key_follow_2681:
+dca1_key_follow_modified_2681:
     LXI         DE,patch_buffer_edit_8300 + PATCH_DCA1_KEY_FOLLOW
     JR          LAB_2688
 
 ; =============================================================================
-UNKNOWN_dca2_key_follow_2685:
+dca2_key_follow_modified_2685:
     LXI         DE,patch_buffer_edit_8300 + PATCH_DCA2_KEY_FOLLOW
 LAB_2688:
-    LXI         HL,patch_init_data_dca_UNKNOWN_2f8e
+    LXI         HL,dca_key_follow_value_table_2f8e
     JR          LAB_2696
 
 ; =============================================================================
-UNKNOWN_dcw_key_follow_268c:
+dcw1_key_follow_modified_268c:
     LXI         DE,patch_buffer_edit_8300 + PATCH_DCW1_KEY_FOLLOW
     JR          LAB_2693
 
 ; =============================================================================
-UNKNOWN_dcw2_key_follow_2690:
+dcw2_key_follow_modified_2690:
     LXI         DE,patch_buffer_edit_8300 + PATCH_DCW2_KEY_FOLLOW
 LAB_2693:
-    LXI         HL,patch_init_data_dcw_UNKNOWN_2f98
+    LXI         HL,dcw_key_follow_value_table_2f98
 LAB_2696:
     LDAX        (DE)
     CALL        ui_increment_decrement_max_9_2c77
@@ -2958,7 +2958,7 @@ LAB_2696:
     RET
 
 ; =============================================================================
-edit_waveform_UNKNOWN_26b4:
+edit_waveform_inc_dec_26b4:
     LDED        (patch_buffer_edit_8300 + PATCH_DCO2_WAVEFORM_1)
     BIT         UI_FLAGS_ENV_OSC_2_BIT,(V_OFFSET(ui_flags_8038))
     LDED        (patch_buffer_edit_8300 + PATCH_DCO1_WAVEFORM_1)
@@ -3031,14 +3031,14 @@ LAB_2708:
     JR          LAB_2713
 
 LAB_270e:
-    CALL        edit_waveform_UNKNOWN_272a
+    CALL        edit_waveform_encode_mfw_data_keep_resonance_272a
     JR          LAB_2716
 
 ; Unreachable?
     DCR         C
 
 LAB_2713:
-    CALL        edit_waveform_UNKNOWN_271d
+    CALL        edit_waveform_encode_mfw_data_271d
 
 LAB_2716:
     CALL        ui_waveform_2a3c
@@ -3046,22 +3046,22 @@ LAB_2716:
     RET
 
 ; =============================================================================
-edit_waveform_UNKNOWN_271d:
+edit_waveform_encode_mfw_data_271d:
     ANI         D,03fh
     MOV         A,B
     LTI         B,06h
-    JR          edit_waveform_UNKNOWN_272d
+    JR          edit_waveform_encode_mfw_data_set_resonance_272d
 
     MOV         A,C
     LTI         C,06h
-    JR          edit_waveform_UNKNOWN_272d
+    JR          edit_waveform_encode_mfw_data_set_resonance_272d
 
 ; =============================================================================
-edit_waveform_UNKNOWN_272a:
+edit_waveform_encode_mfw_data_keep_resonance_272a:
     MVI         A,0
     JR          LAB_273b
 
-edit_waveform_UNKNOWN_272d:
+edit_waveform_encode_mfw_data_set_resonance_272d:
     SUI         A,5
     SLL         A
     SLL         A
@@ -3107,14 +3107,14 @@ byte_array_2765:
     DB          0C0h
 
 ; =============================================================================
-ui_detune_modified_UNKNOWN_276e:
+ui_detune_modified_276e:
     LXI         DE,patch_buffer_edit_8300
     MOV         A,(ui_cursor_index_8055)
     ADD         A,A
     TABLE
     JB
-    DW          ui_detune_modified_UNKNOWN_polarity_27c6
-    DW          ui_detune_modified_UNKNOWN_oct_27ac
+    DW          ui_detune_modified_polarity_27c6
+    DW          ui_detune_modified_oct_27ac
     DW          ui_detune_modified_note_279d
     DW          ui_detune_modified_fine_2782
 
@@ -3149,7 +3149,7 @@ ui_detune_modified_note_279d:
     JRE         LAB_27c2
 
 ; =============================================================================
-ui_detune_modified_UNKNOWN_oct_27ac:
+ui_detune_modified_oct_27ac:
     CALL        FUN_27dd
     LTI         B,03h
     MVI         B,03h
@@ -3170,7 +3170,7 @@ LAB_27c2:
     JR          ui_detune_modified_exit_27d6
 
 ; =============================================================================
-ui_detune_modified_UNKNOWN_polarity_27c6:
+ui_detune_modified_polarity_27c6:
     LDAX        (DE+1)
     BIT         UI_FLAGS_BIT_VALUE_DOWN,(V_OFFSET(ui_flags_8038))
     JR          LAB_27cf
@@ -3277,7 +3277,7 @@ vibrato_modified_delay_2836:
     RET
 
     STAX        (DE+PATCH_LFO_DELAY)
-    CALL        UNKNOWN_vibrato_2ced
+    CALL        vibrato_value_to_exponential_word_2ced
     STEAX       (DE+PATCH_LFO_DELAY_LSB)
     JRE         vibrato_modified_287e
 
@@ -3295,9 +3295,9 @@ vibrato_modified_depth_2849:
     INR         A
     LXI         EA,0300h
     EQI         A,064h
-    CALL        UNKNOWN_vibrato_2ced
+    CALL        vibrato_value_to_exponential_word_2ced
     STEAX       (DE+PATCH_LFO_DEPTH_LSB)
-    JRE         UNKNOWN_vibrato_modified_2885
+    JRE         vibrato_modified_update_voices_2885
 
 ; =============================================================================
 ; DE: Patch Buffer Edit.
@@ -3311,7 +3311,7 @@ vibrato_modified_rate_2862:
     STAX        (DE+PATCH_LFO_RATE)
 
     INR         A
-    CALL        UNKNOWN_vibrato_2ced
+    CALL        vibrato_value_to_exponential_word_2ced
     DSLL        EA
     DSLL        EA
     DSLL        EA
@@ -3325,7 +3325,7 @@ vibrato_modified_287e:
     RET
 
 ; =============================================================================
-UNKNOWN_vibrato_modified_2885:
+vibrato_modified_update_voices_2885:
     CALL        patch_value_modified_update_voices_live_52ed
     CALL        ui_print_vibrato_info_2b51
     CALL        voice_update_vibrato_4db0
@@ -3419,7 +3419,7 @@ bend_range_modified_28de:
     RET
 
 ; =============================================================================
-key_transpose_increment_decrement_UNKNOWN_28f0:
+key_transpose_modified_28f0:
     LDAW        (V_OFFSET(MAYBE_key_transpose_8002))
     CALL        ui_increment_decrement_max_11_2c7d
     NEAW        (V_OFFSET(MAYBE_key_transpose_8002))
@@ -3429,17 +3429,17 @@ key_transpose_increment_decrement_UNKNOWN_28f0:
 
 ; =============================================================================
 master_tune_update_28fe:
-    CALL        UNKNOWN_master_tune_get_transpose_offset_290e
+    CALL        master_tune_get_key_transpose_offset_290e
     DMOV        DE,EA
     PUSH        DE
     CALL        master_tune_calculate_value_in_ea_2969
     POP         DE
-    CALL        UNKNOWN_master_tune_2917
+    CALL        signed_add_de_to_ea_2917
     CALL        UNKNOWN_master_tune_79f0
     RET
 
 ; =============================================================================
-UNKNOWN_master_tune_get_transpose_offset_290e:
+master_tune_get_key_transpose_offset_290e:
     LDAW        (V_OFFSET(MAYBE_key_transpose_8002))
     MVI         B,5
     CALL        signed_subtract_b_from_a_clear_ea_2c5c
@@ -3447,16 +3447,16 @@ UNKNOWN_master_tune_get_transpose_offset_290e:
     RET
 
 ; =============================================================================
-UNKNOWN_master_tune_2917:
+signed_add_de_to_ea_2917:
     MOV         A,EAH
     OFFI        A,80h
-    JR          UNKNOWN_master_tune_292e
+    JR          signed_add_ea_negative_292e
 
     OFFI        D,80h
-    JR          UNKNOWN_master_tune_293d
+    JR          signed_add_opposite_signs_293d
 
 ; =============================================================================
-UNKNOWN_master_tune_291f:
+signed_add_same_sign_291f:
     ANI         D,7Fh
     ANI         A,01111111b
     MOV         EAH,A
@@ -3467,11 +3467,11 @@ UNKNOWN_master_tune_291f:
     RET
 
 ; =============================================================================
-UNKNOWN_master_tune_292e:
+signed_add_ea_negative_292e:
     ONI         D,80h
     JR          LAB_2939
 
-    CALL        UNKNOWN_master_tune_291f
+    CALL        signed_add_same_sign_291f
 
 LAB_2935:
     ORI         A,10000000b
@@ -3484,7 +3484,7 @@ LAB_2939:
     POP         DE
 
 ; =============================================================================
-UNKNOWN_master_tune_293d:
+signed_add_opposite_signs_293d:
     ANI         D,7Fh
     DLT         EA,DE
     JR          LAB_294b
@@ -3502,7 +3502,7 @@ LAB_294b:
     RET
 
 ; =============================================================================
-master_tune_inc_dec_UNKNOWN_294e:
+master_tune_inc_dec_294e:
     LDAW        (V_OFFSET(master_tune_8001))
     CALL        ui_increment_decrement_max_128_2c6e
 
@@ -3517,9 +3517,9 @@ master_tune_update_2953:
     CALL        master_tune_calculate_value_in_ea_2969
     DMOV        DE,EA
     PUSH        DE
-    CALL        UNKNOWN_master_tune_get_transpose_offset_290e
+    CALL        master_tune_get_key_transpose_offset_290e
     POP         DE
-    CALL        UNKNOWN_master_tune_2917
+    CALL        signed_add_de_to_ea_2917
     CALL        UNKNOWN_master_tune_79f0
     RET
 
@@ -3560,7 +3560,7 @@ _exit_2986:
     RET
 
 ; =============================================================================
-UNKNOWN_tone_mix_2987:
+tone_mix_level_inc_dec_2987:
     LDAW        (V_OFFSET(tone_mix_UNKNOWN_8006))
     BIT         UI_FLAGS_BIT_VALUE_DOWN,(V_OFFSET(ui_flags_8038))
     JR          LAB_2990
@@ -3578,7 +3578,7 @@ LAB_2993:
     STAW        (V_OFFSET(tone_mix_UNKNOWN_8006))
 
 ; =============================================================================
-UNKNOWN_tone_mix_2998:
+tone_mix_level_update_2998:
     LXI         HL,byte_array_29ae
     LDAX        (HL+A)
     STAW        (V_OFFSET(tone_mix_UNKNOWN_8005))
@@ -3628,7 +3628,7 @@ _up_button_pressed_29c8:
     RET
 
 _change_midi_channel_value_29cb:
-    CALL        patch_UNKNOWN_29e0
+    CALL        MAYBE_all_notes_off_and_reinit_selected_channel_29e0
     LDAW        (V_OFFSET(midi_channel_basic_8000))
     CALL        ui_increment_decrement_max_15_2c71
     STAW        (V_OFFSET(midi_channel_basic_8000))
@@ -3644,7 +3644,7 @@ _cursor_index_1_29d9:
     JR          _print_ui_and_exit_29d5
 
 ; =============================================================================
-patch_UNKNOWN_29e0:
+MAYBE_all_notes_off_and_reinit_selected_channel_29e0:
     CALL        all_notes_off_and_silence_voices_41d8
     CALL        channel_get_info_table_ptr_for_selected_solo_voice_479d
     CALL        initialise_channel_info_5094
@@ -3684,7 +3684,7 @@ _is_value_15_29ff:
     RET
 
 _adjust_midi_channel_value_2a02:
-    CALL        patch_UNKNOWN_29e0
+    CALL        MAYBE_all_notes_off_and_reinit_selected_channel_29e0
     CALL        solo_load_unselected_channels_512d
     LDAW        (V_OFFSET(midi_channel_basic_8000))
     CALL        ui_increment_decrement_max_15_2c71
@@ -3846,7 +3846,7 @@ ui_env_convert_step_data_to_printable_format_2ab8:
 prints_string_amp_range_2acf:
     PUSH        V
     LXI         DE,str_amp_range
-    JR          prints_string_key_follow_UNKNOWN_2ad8
+    JR          ui_print_key_follow_screen_2ad8
 
 ; =============================================================================
 prints_wave_range_key_follow_2ad4:
@@ -3854,7 +3854,7 @@ prints_wave_range_key_follow_2ad4:
     LXI         DE,str_wave_range
 
 ; =============================================================================
-prints_string_key_follow_UNKNOWN_2ad8:
+ui_print_key_follow_screen_2ad8:
     LXI         HL,str_key_follow
     CALL        lcd_print_2_lines_53fe
     POP         V
@@ -4318,7 +4318,7 @@ check_if_ui_screen_is_env_2c9c:
     RETS
 
 ; =============================================================================
-UNKNOWN_ui_env_2ca7:
+ui_env_update_step_direction_and_sustain_flags_2ca7:
     ANIW        (V_OFFSET(ui_flags_8038)),~UI_FLAGS_20
     LXI         BC,0
     DCX         HL
@@ -4390,7 +4390,7 @@ input_reset_btn_hold_unmask_intt1_reset_ft1_2cdd:
 ; Returns:
 ; EA: ?
 ; =============================================================================
-UNKNOWN_vibrato_2ced:
+vibrato_value_to_exponential_word_2ced:
     PUSH        BC
     PUSH        V
 
@@ -4547,7 +4547,7 @@ ui_waveform_shift_right_4_times_2d67:
     RET
 
 ; =============================================================================
-UNKNOWN_ui_env_rate_2d70:
+ui_env_convert_rate_from_0_99_range_2d70:
     PUSH        BC
     PUSH        EA
     LTI         A,99
@@ -4565,7 +4565,7 @@ UNKNOWN_ui_env_rate_2d70:
     JR          LAB_2d8b
 
 LAB_2d88:
-    CALL        MAYBE_ui_env_convert_dcw_level_to_serialisable_value_2de0
+    CALL        ui_env_convert_0_99_to_0_127_range_2de0
 
 LAB_2d8b:
     POP         EA
@@ -4577,7 +4577,7 @@ LAB_2d8b:
 ; that can be serialised?
 ; A: Incremented/Decremented level value?
 ; =============================================================================
-MAYBE_ui_env_convert_level_to_serialisable_value_2d8e:
+ui_env_convert_level_from_0_99_range_2d8e:
     BIT         UI_FLAGS_ENV_DCA_BIT,(V_OFFSET(ui_flags_8038))
     JR          _not_dca_2d9b
 
@@ -4597,7 +4597,7 @@ _not_dca_2d9b:
     JR          _dco_2da2
 
 ; DCW.
-    CALL        MAYBE_ui_env_convert_dcw_level_to_serialisable_value_2de0
+    CALL        ui_env_convert_0_99_to_0_127_range_2de0
     JR          _exit_2da6
 
 _dco_2da2:
@@ -4681,7 +4681,7 @@ _exit_2ddf:
 ; =============================================================================
 ; A: DCW level?
 ; =============================================================================
-MAYBE_ui_env_convert_dcw_level_to_serialisable_value_2de0:
+ui_env_convert_0_99_to_0_127_range_2de0:
     PUSH        BC
     PUSH        EA
 ; Clamp at 99.
@@ -4805,7 +4805,7 @@ str_key_transpose:
     DB          01Ah
     DB          " KEY TRANSPOSE       KEY=       "
     DB          01Fh
-patch_init_data_dca_UNKNOWN_2f8e:
+dca_key_follow_value_table_2f8e:
     DB          00h
     DB          08h
     DB          011h
@@ -4816,7 +4816,7 @@ patch_init_data_dca_UNKNOWN_2f8e:
     DB          045h
     DB          052h
     DB          05Fh
-patch_init_data_dcw_UNKNOWN_2f98:
+dcw_key_follow_value_table_2f98:
     DB          00h
     DB          01Fh
     DB          02Ch
@@ -4857,7 +4857,7 @@ patch_init_data_dca_2fac:
     DB          00h
     DB          0BCh
     DB          00h
-patch_init_data_dcw_UNKNOWN_2fbd:
+patch_init_data_dcw_2fbd:
     DB          07h
     DB          07Fh
     DB          0FFh
@@ -4875,7 +4875,7 @@ patch_init_data_dcw_UNKNOWN_2fbd:
     DB          00h
     DB          0C4h
     DB          00h
-patch_init_data_dco_UNKNOWN_2fce:
+patch_init_data_dco_2fce:
     DB          07h
     DB          40h
     DB          80h
@@ -4945,7 +4945,7 @@ _midi_rx_buffer_overflow_3000:
     LXI         DE,midi_data_incoming_8400
     MVI         C,0FFh
     CALL        clear_memory_block_4144
-    CALL        patch_UNKNOWN_29e0
+    CALL        MAYBE_all_notes_off_and_reinit_selected_channel_29e0
     OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
     CALL        solo_load_unselected_channels_512d
     CALL        FUN_7354
@@ -5452,7 +5452,7 @@ midi_process_mode_change_local_31ef:
 
 ; Disable local mode.
     MVIW        (V_OFFSET(local_mode_keyboard_disabled_8016)),1
-    CALL        patch_UNKNOWN_29e0
+    CALL        MAYBE_all_notes_off_and_reinit_selected_channel_29e0
     OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
     CALL        solo_load_unselected_channels_512d
     CALL        FUN_7354
@@ -5959,7 +5959,7 @@ midi_sysex_tone_mix_33fe:
     STAW        (V_OFFSET(tone_mix_UNKNOWN_8006))
     CALL        tone_mix_apply_5276
     LDAW        (V_OFFSET(tone_mix_UNKNOWN_8006))
-    CALL        UNKNOWN_tone_mix_2998
+    CALL        tone_mix_level_update_2998
     JRE         midi_sysex_end_336a
 
 ; Test if tone mix enabled.
@@ -6235,7 +6235,7 @@ LAB_3568:
     MVI         A,0F7h
     CALL        midi_clear_last_message_and_send_3078
     MVIW        (V_OFFSET(midi_sysex_function_2_8063)),0
-    CALL        patch_UNKNOWN_29e0
+    CALL        MAYBE_all_notes_off_and_reinit_selected_channel_29e0
     LXI         HL,MAYBE_midi_sysex_patch_pointer_8067
     LDEAX       (HL)
     PUSH        EA
@@ -9884,7 +9884,7 @@ _copy_preset_data_loop_4638:
     DCR         C
     JR          _copy_preset_data_loop_4638
 
-    CALL        patch_UNKNOWN_29e0
+    CALL        MAYBE_all_notes_off_and_reinit_selected_channel_29e0
     MVIW        (V_OFFSET(master_tune_8001)),40h
     MVIW        (V_OFFSET(MAYBE_key_transpose_8002)),05h
     MVIW        (V_OFFSET(tone_mix_UNKNOWN_8006)),09h
