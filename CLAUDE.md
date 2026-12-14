@@ -405,7 +405,7 @@ Purely per-tick fields are `+0E`, `+0F/+10`, and the flag bytes `+13`, `+14`, `+
 **Portamento glide** (`_glide_offset_pitch_7bba`, reached with portamento on and multiple notes
 active): loads `+1E/+1F`, then adds or subtracts `+0F/+10` via
 `add_de_to_ea_clamp_at_ffff_0245` / `subtract_de_from_ea_clamp_at_0_024b`, and stores back to
-`+1E/+1F`. Direction is selected by `OFFI B,VOICE_INFO_8640_15_10`. So `+1E/+1F` reads as a current
+`+1E/+1F`. Direction is selected by `OFFI B,VOICE_INFO_8640_15_PORTA_DESCENDING`. So `+1E/+1F` reads as a current
 pitch glided toward a target, `+0F/+10` as the per-tick step, and bit 4 of `+15` as the direction.
 **Solo mode is required for the glide path to run at all.** With portamento enabled and two notes
 held but Solo off, `_glide_offset_pitch_7bba` is never reached — tracing shows it absent. Pressing
@@ -451,7 +451,7 @@ observed run), not one.
 
 In the routine spanning `_glide_start_request_7b6e`–`_no_glide_7bd3`, register **B holds a
 working copy of field `+15`** and **C a working copy of field `+14`** (see
-`ANI B,~VOICE_INFO_8640_15_10`). Bit operations on B/C there are therefore operating on those
+`ANI B,~VOICE_INFO_8640_15_PORTA_DESCENDING`). Bit operations on B/C there are therefore operating on those
 fields, not on whatever was last in A.
 
 A scan of every `VOICE_INFO_8640_<field>_<mask>` use against the field it is applied to found **no

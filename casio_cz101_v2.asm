@@ -164,24 +164,22 @@ upd933_data_pitch_index_80c5:                   EQU 80c5h
 upd933_data_pitch_msb_80c6:                     EQU 80c6h
 upd933_data_pitch_lsb_80c7:                     EQU 80c7h
 
-FLAGS_80C8_80:                                  EQU 1 << 7
 FLAGS_80C8_BEND_POLARITY_NEGATIVE_BIT:          EQU 6
 FLAGS_80C8_BEND_POLARITY_NEGATIVE:              EQU 1 << 6
-FLAGS_80C8_20_BIT:                              EQU 5
-FLAGS_80C8_20:                                  EQU 1 << 5
-FLAGS_80C8_10:                                  EQU 10h
-FLAGS_80C8_8_BIT:                               EQU 3
-FLAGS_80C8_8:                                   EQU 8h
-FLAGS_80C8_1_BIT:                               EQU 0
-FLAGS_80C8_1:                                   EQU 1
+FLAGS_80C8_MASTER_TUNE_NEGATIVE_BIT:            EQU 5
+FLAGS_80C8_MASTER_TUNE_NEGATIVE:                EQU 1 << 5
+FLAGS_80C8_BEND_RANGE_CHANGED_BIT:              EQU 3
+FLAGS_80C8_BEND_RANGE_CHANGED:                  EQU 8h
+FLAGS_80C8_LFO_NEGATIVE_BIT:                    EQU 0
+FLAGS_80C8_LFO_NEGATIVE:                        EQU 1
 
 ; b0 LFO output negative (scratch), b3 bend range changed, b5 master tune offset
 ; negative, b6 bend downward.
 pitch_flags_80c8:                               EQU 80c8h
 
-FLAGS_80C9_1:                                   EQU 1
-FLAGS_80C9_2:                                   EQU 2
-FLAGS_80C9_10:                                  EQU 10h
+FLAGS_80C9_PAIRED_LINES:                        EQU 1
+FLAGS_80C9_LFO_BLOCK_LOADED:                    EQU 2
+FLAGS_80C9_DAMP:                                EQU 10h
 FLAGS_80C9_PITCH_BEND_ACTIVE:                   EQU 80h
 
 ; b0 patch uses paired lines, b1 LFO params copied, b4 damp (fast-kill) release,
@@ -377,25 +375,25 @@ MKH_MKAD:                                       EQU 1
 PATCH_FLAGS_MODIFIED:                           EQU 1 << 7
 PATCH_FLAGS_CARTRIDGE:                          EQU 1 << 6
 PATCH_FLAGS_INTERNAL:                           EQU 1 << 5
-PATCH_FLAGS_10:                                 EQU 1 << 4
+PATCH_FLAGS_PRESET:                             EQU 1 << 4
 
-FLAGS_8037_80:                                  EQU 1 << 7
-FLAGS_8037_40:                                  EQU 1 << 6
+FLAGS_8037_VALUE_REPEAT:                        EQU 1 << 7
+FLAGS_8037_TUNE_REPEAT:                         EQU 1 << 6
 FLAGS_8037_BUTTON_HELD:                         EQU 1
 
 UI_FLAGS_BIT_VALUE_DOWN:                        EQU 0
 UI_FLAGS_ENV_OSC_2_BIT:                         EQU 1
 UI_FLAGS_ENV_DCA_BIT:                           EQU 2
 UI_FLAGS_ENV_DCW_BIT:                           EQU 3
-UI_FLAGS_BIT_6:                                 EQU 6
+UI_FLAGS_VALUE_MODIFIED_BIT:                    EQU 6
 
 UI_FLAGS_VALUE_DOWN:                            EQU 1 << 0
 UI_FLAGS_ENV_OSC_2:                             EQU 1 << 1
 UI_FLAGS_ENV_DCA:                               EQU 1 << 2
 UI_FLAGS_ENV_DCW:                               EQU 1 << 3
 UI_FLAGS_ENV_DCO:                               EQU 1 << 4
-UI_FLAGS_20:                                    EQU 1 << 5
-UI_FLAGS_40:                                    EQU 1 << 6
+UI_FLAGS_SUSTAIN_SEEN:                          EQU 1 << 5
+UI_FLAGS_VALUE_MODIFIED:                        EQU 1 << 6
 
 UPD933_DCA_STEP:                                EQU 0
 UPD933_DCO_STEP:                                EQU 10h
@@ -529,7 +527,9 @@ CHANNEL_INFO_ACTIVE_NOTE_STACK_3:               EQU 7
 CHANNEL_INFO_ACTIVE_NOTE_STACK_4:               EQU 9
 
 
-CHANNEL_INFO_FLAGS_80:                          EQU 1 << 7
+; Set whenever channel_info_update_mode_flags_50a1 rebuilds the mode bits;
+; never read (traced in MAME).
+CHANNEL_INFO_FLAGS_MODE_INIT_UNREAD:            EQU 1 << 7
 CHANNEL_INFO_FLAGS_NOTE_HELD:                   EQU 1 << 3
 CHANNEL_INFO_FLAGS_SOLO:                        EQU 1 << 2
 CHANNEL_INFO_FLAGS_PORTA:                       EQU 1 << 1
@@ -537,7 +537,11 @@ CHANNEL_INFO_FLAGS_TONE_MIX:                    EQU 1 << 0
 
 ; Unknown voice data structure at 8600h
 VOICE_DATA_8600_0:                              EQU 00h
-VOICE_DATA_8600_0_2:                            EQU 10b
+; Set when the tick advances this LFO; an LFO not advanced since the last tick
+; is reset by voice_resets_8600_array_6d0e (no voice uses it).
+VOICE_DATA_8600_0_STEPPED:                      EQU 10b
+; Copy of FLAGS_80C8_LFO_NEGATIVE: the LFO output is in its negative half.
+VOICE_DATA_8600_0_LFO_NEGATIVE:                 EQU 1
 VOICE_DATA_8600_1:                              EQU 01h
 VOICE_DATA_8600_2:                              EQU 02h
 VOICE_DATA_8600_4:                              EQU 04h
@@ -582,22 +586,29 @@ VOICE_INFO_8640_11_UPD933_PITCH:                EQU 011h
 ; negative, b6 finish glide now, b7 never set.
 VOICE_INFO_8640_13_STATE_FLAGS:                 EQU 013h
 
-VOICE_INFO_8640_13_80:                          EQU 1 << 7
-VOICE_INFO_8640_13_40:                          EQU 1 << 6
-; Set alongside _13_40 in voice_end_glide_if_solo_tone_mix_73c7,
+; If set, the next note-on pitch calc (voice_calc_note_on_pitch_7068) clears
+; it and the voice's +14 PORTA bit. Nothing in this ROM sets it, confirmed in
+; MAME, so that block never runs.
+VOICE_INFO_8640_13_CLEAR_PORTA_REQUEST:         EQU 1 << 7
+VOICE_INFO_8640_13_FINISH_GLIDE:                EQU 1 << 6
+VOICE_INFO_8640_13_TUNE_OFFSET_NEGATIVE:        EQU 1 << 5
+; Set alongside _13_FINISH_GLIDE in voice_end_glide_if_solo_tone_mix_73c7,
 ; but never read.
-VOICE_INFO_8640_13_10:                          EQU 1 << 4
-VOICE_INFO_8640_13_8:                           EQU 1 << 3
-VOICE_INFO_8640_13_4:                           EQU 1 << 2
-VOICE_INFO_8640_13_2:                           EQU 1 << 1
-VOICE_INFO_8640_13_1:                           EQU 1
+VOICE_INFO_8640_13_GLIDE_ENDED_UNREAD:          EQU 1 << 4
+VOICE_INFO_8640_13_RETRIGGER_PENDING:           EQU 1 << 3
+; Glide request mailbox (bits 1-2), consumed by the next tick.
+VOICE_INFO_8640_13_GLIDE_REQUEST_MASK:          EQU 110b
+VOICE_INFO_8640_13_GLIDE_REQUEST_STOP:          EQU 010b
+VOICE_INFO_8640_13_GLIDE_REQUEST_UP:            EQU 100b
+VOICE_INFO_8640_13_GLIDE_REQUEST_DOWN:          EQU 110b
+VOICE_INFO_8640_13_ACTIVE:                      EQU 1
 
 
 ; Pitch modifiers for this voice: b0 vibrato, b3 pitch bend, b4 portamento.
 VOICE_INFO_8640_14_PITCH_MOD_FLAGS:             EQU 014h
 
 VOICE_INFO_8640_14_VIBRATO_ENABLED:             EQU 1
-VOICE_INFO_8640_14_8:                           EQU 1 << 3
+VOICE_INFO_8640_14_PITCH_BEND_ENABLED:          EQU 1 << 3
 VOICE_INFO_8640_14_PORTA:                       EQU 1 << 4
 
 
@@ -609,10 +620,9 @@ VOICE_INFO_8640_15_USES_LINE_2_PARAMS:          EQU 1 << 6
 ; portamento changes, consumed by the per-tick pitch update).
 VOICE_INFO_8640_15_PITCH_RESEND_PENDING:        EQU 1 << 5
 VOICE_INFO_8640_15_PORTA_DESCENDING:            EQU 1 << 4
-VOICE_INFO_8640_15_8:                           EQU 1 << 3
-VOICE_INFO_8640_15_4:                           EQU 1 << 2
+VOICE_INFO_8640_15_GLIDING:                     EQU 1 << 3
 VOICE_INFO_8640_15_TONE_MIX:                    EQU 1 << 1
-VOICE_INFO_8640_15_1:                           EQU 1
+; Bits 2 and 0 are never set or read.
 
 ; Flags?
 VOICE_INFO_8640_16:                             EQU 016h
@@ -1681,7 +1691,7 @@ input_master_tune_down_2004:
 ; =============================================================================
 input_master_tune_2007:
     ANIW        (V_OFFSET(ui_flags_8037)),00111111b
-    ORIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_40
+    ORIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_TUNE_REPEAT
 
 ; Skips on return if button inactive.
     CALL        button_check_tune_down_501e
@@ -1707,8 +1717,8 @@ input_value_down_2022:
     ORIW        (V_OFFSET(ui_flags_8038)),UI_FLAGS_VALUE_DOWN
 
 input_value_up_down_2025:
-    ANIW        (V_OFFSET(ui_flags_8037)),~(FLAGS_8037_80 | FLAGS_8037_40) & 0FFh
-    ORIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_80
+    ANIW        (V_OFFSET(ui_flags_8037)),~(FLAGS_8037_VALUE_REPEAT | FLAGS_8037_TUNE_REPEAT) & 0FFh
+    ORIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_VALUE_REPEAT
 
     CALL        ui_get_table_index_from_active_screen_2071
     TABLE
@@ -1762,14 +1772,14 @@ main_button_hold_check_207a:
 ; Button held flag set.
 ; Clear flag.
     ANIW        (V_OFFSET(ui_flags_8037)),~FLAGS_8037_BUTTON_HELD
-    OFFIW       (V_OFFSET(ui_flags_8037)),FLAGS_8037_80
+    OFFIW       (V_OFFSET(ui_flags_8037)),FLAGS_8037_VALUE_REPEAT
     JR          _button_held_jumpoff_2099
 
-; 80 flag not set.
-    ONIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_40
+; Value repeat not active.
+    ONIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_TUNE_REPEAT
     RET
 
-; 40 flag set.
+; Tune repeat active.
 ; Check if the 'Master Tune Down' button is active.
 ; Skips on return if button inactive.
     CALL        button_check_tune_down_501e
@@ -2600,10 +2610,10 @@ input_up_down_held_env_24d0:
     MVI         A,3
     CALL        input_reset_btn_hold_unmask_intt1_reset_ft1_2cdd
 
-    ANIW        (V_OFFSET(ui_flags_8038)),~UI_FLAGS_40
+    ANIW        (V_OFFSET(ui_flags_8038)),~UI_FLAGS_VALUE_MODIFIED
     CALL        input_up_down_env_262d
 
-    BIT         UI_FLAGS_BIT_6,(V_OFFSET(ui_flags_8038))
+    BIT         UI_FLAGS_VALUE_MODIFIED_BIT,(V_OFFSET(ui_flags_8038))
     RET
 
     CALL        patch_value_modified_reload_voices_52eb
@@ -2657,9 +2667,9 @@ input_up_down_held_dcw2_key_follow_24fc:
 release_int1_mask_pop_call_bc_2502:
     CALL        input_reset_btn_hold_unmask_intt1_reset_ft1_2cdd
     POP         BC
-    ANIW        (V_OFFSET(ui_flags_8038)),~UI_FLAGS_40
+    ANIW        (V_OFFSET(ui_flags_8038)),~UI_FLAGS_VALUE_MODIFIED
     CALB
-    BIT         UI_FLAGS_BIT_6,(V_OFFSET(ui_flags_8038))
+    BIT         UI_FLAGS_VALUE_MODIFIED_BIT,(V_OFFSET(ui_flags_8038))
     RET
     CALL        patch_value_modified_reload_voices_52eb
     RET
@@ -2672,10 +2682,10 @@ input_up_down_waveform_2512:
 input_up_down_held_waveform_2514:
     MVI         A,1Ah
     CALL        input_reset_btn_hold_unmask_intt1_reset_ft1_2cdd
-    ANIW        (V_OFFSET(ui_flags_8038)),~UI_FLAGS_40
+    ANIW        (V_OFFSET(ui_flags_8038)),~UI_FLAGS_VALUE_MODIFIED
     CALL        edit_waveform_inc_dec_26b4
 
-    BIT         UI_FLAGS_BIT_6,(V_OFFSET(ui_flags_8038))
+    BIT         UI_FLAGS_VALUE_MODIFIED_BIT,(V_OFFSET(ui_flags_8038))
     RET
 
     CALL        patch_value_modified_reload_voices_52eb
@@ -2982,7 +2992,7 @@ _cursor_index_is_0_2658:
     STAX        (HL+B)
 
 _env_value_changed_2669:
-    BIT         UI_FLAGS_BIT_6,(V_OFFSET(ui_flags_8038))
+    BIT         UI_FLAGS_VALUE_MODIFIED_BIT,(V_OFFSET(ui_flags_8038))
     RET
 
     CALL        ui_env_update_step_direction_and_sustain_flags_2ca7
@@ -2990,8 +3000,8 @@ _env_value_changed_2669:
     RET
 
 ; =============================================================================
-; Sets UI_FLAGS_40 ('value modified') if the new env value in C differs from
-; the stored byte at (HL+B). Bit 7 (sustain/direction flag) is ignored.
+; Sets UI_FLAGS_VALUE_MODIFIED if the new env value in C differs from the
+; stored byte at (HL+B). Bit 7 (sustain/direction flag) is ignored.
 ; =============================================================================
 ui_env_set_modified_flag_if_value_changed_2673:
     PUSH        BC
@@ -2999,7 +3009,7 @@ ui_env_set_modified_flag_if_value_changed_2673:
     LDAX        (HL+B)
     ANI         A,01111111b
     EQA         A,C
-    ORIW        (V_OFFSET(ui_flags_8038)),UI_FLAGS_40
+    ORIW        (V_OFFSET(ui_flags_8038)),UI_FLAGS_VALUE_MODIFIED
     POP         BC
     RET
 
@@ -3037,7 +3047,7 @@ _inc_dec_key_follow_2696:
     LDAX        (DE)
     NEA         A,C
     RET
-    ORIW        (V_OFFSET(ui_flags_8038)),UI_FLAGS_40
+    ORIW        (V_OFFSET(ui_flags_8038)),UI_FLAGS_VALUE_MODIFIED
     MOV         A,C
     STAX        (DE)
     PUSH        V
@@ -3139,7 +3149,7 @@ _encode_waveform_2713:
 
 _redraw_waveform_2716:
     CALL        ui_waveform_2a3c
-    ORIW        (V_OFFSET(ui_flags_8038)),UI_FLAGS_40
+    ORIW        (V_OFFSET(ui_flags_8038)),UI_FLAGS_VALUE_MODIFIED
     RET
 
 ; =============================================================================
@@ -4464,7 +4474,7 @@ check_if_ui_screen_is_env_2c9c:
 ; its bit 7 (INIT data has it set).
 ; =============================================================================
 ui_env_update_step_direction_and_sustain_flags_2ca7:
-    ANIW        (V_OFFSET(ui_flags_8038)),~UI_FLAGS_20
+    ANIW        (V_OFFSET(ui_flags_8038)),~UI_FLAGS_SUSTAIN_SEEN
     LXI         BC,0
     DCX         HL
     LDAX        (HL)
@@ -4486,9 +4496,9 @@ _step_loop_2cb3:
     ONI         A,80h
     JR          _set_step_direction_2ccb
 
-    OFFIW       (V_OFFSET(ui_flags_8038)),00100000b
+    OFFIW       (V_OFFSET(ui_flags_8038)),UI_FLAGS_SUSTAIN_SEEN
     ANI         E,7Fh
-    ORIW        (V_OFFSET(ui_flags_8038)),UI_FLAGS_20
+    ORIW        (V_OFFSET(ui_flags_8038)),UI_FLAGS_SUSTAIN_SEEN
 
 _set_step_direction_2ccb:
     ANI         A,01111111b
@@ -6172,7 +6182,7 @@ _is_cartridge_inserted_3446:
     MVI         A,PATCH_FLAGS_CARTRIDGE
 
 _patch_preset_344d:
-    MVI         A,PATCH_FLAGS_10
+    MVI         A,PATCH_FLAGS_PRESET
 
 _patch_internal_344f:
     MVI         A,PATCH_FLAGS_INTERNAL
@@ -6504,7 +6514,7 @@ midi_sysex_process_incoming_data_mode_query_3618:
 ; Send currently selected patch index.
     LDAW        (V_OFFSET(patch_index_8026))
     ANI         A,01111111b
-    OFFI        A,PATCH_FLAGS_10
+    OFFI        A,PATCH_FLAGS_PRESET
     ANI         A,00001111b
     CALL        midi_clear_last_message_and_send_3078
 
@@ -9308,7 +9318,7 @@ _solo_mode_active_patch_test_loop_427e:
 
 ; Select a preset patch?
     ANI         A,00001111b
-    ORI         A,PATCH_FLAGS_10
+    ORI         A,PATCH_FLAGS_PRESET
     CALL        midi_prog_change_solo_voice_520d
 
 _check_next_voice_4295:
@@ -9353,7 +9363,7 @@ patch_index_substitute_preset_if_cart_missing_42a4:
 
 _substitute_preset_42a9:
     ANI         A,00001111b
-    ORI         A,PATCH_FLAGS_10
+    ORI         A,PATCH_FLAGS_PRESET
     RET
 
 ; =============================================================================
@@ -11532,10 +11542,10 @@ _button_up_4b06:
 ; A: Button code.
 ; =============================================================================
 input_button_down_4b0a:
-    ONIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_80     ; Skip if 08037h & 80h == 1.
+    ONIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_VALUE_REPEAT     ; Skip if 08037h & 80h == 1.
     JRE         _value_repeat_mode_inactive_4b18
 
-; Flag 80 set.
+; Value repeat active.
     NEI         A,BUTTON_VALUE_DOWN                         ; Skip if A !== 30h.
     JRE         _input_button_down_table_jumpoff_4b23
 
@@ -11545,7 +11555,7 @@ input_button_down_4b0a:
     RET
 
 _value_repeat_mode_inactive_4b18:
-    ONIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_40     ; Skip if 08037h & 40h == 1.
+    ONIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_TUNE_REPEAT     ; Skip if 08037h & 40h == 1.
     JR          _input_button_down_table_jumpoff_4b23
 
     NEI         A,BUTTON_TUNE_DOWN                          ; Skip if A !== 68h.
@@ -11616,7 +11626,7 @@ _input_button_down_table_jumpoff_4b23:
     DW          return_4c35
     DW          return_4c35
 
-_flags_80_set_4b96:
+_value_repeat_active_4b96:
 ; Test if value down is set.
     BIT         UI_FLAGS_BIT_VALUE_DOWN,(V_OFFSET(ui_flags_8038))  ; Skip if bit is high.
     JR          _was_button_value_up_4b9e
@@ -11654,10 +11664,10 @@ input_button_up_4bb0:
     NEI         A,1Ah
     JRE         input_button_up_jumpoff_4bc2
 
-    OFFIW       (V_OFFSET(ui_flags_8037)),FLAGS_8037_80  ; Skip if ((V.wa) & byte == 0)
-    JRE         _flags_80_set_4b96
+    OFFIW       (V_OFFSET(ui_flags_8037)),FLAGS_8037_VALUE_REPEAT  ; Skip if ((V.wa) & byte == 0)
+    JRE         _value_repeat_active_4b96
 
-    OFFIW       (V_OFFSET(ui_flags_8037)),FLAGS_8037_40
+    OFFIW       (V_OFFSET(ui_flags_8037)),FLAGS_8037_TUNE_REPEAT
     JRE         _tune_repeat_mode_active_4ba3
 
 input_button_up_jumpoff_4bc2:
@@ -12643,7 +12653,7 @@ _write_button_active_4f68:
     LDAW        (V_OFFSET(patch_index_write_destination_8028))
     ANI         A,00001000b
     ADD         A,B
-    OFFI        A,PATCH_FLAGS_10                    ; Skip if (A & byte = 0)
+    OFFI        A,PATCH_FLAGS_PRESET                    ; Skip if (A & byte = 0)
     RET
 
     PUSH        V
@@ -12977,8 +12987,8 @@ initialise_channel_info_5094:
 ; =============================================================================
 ; HL: channel info. Rebuilds the SOLO/PORTA/TONE_MIX bits of the channel info
 ; flags at (HL) from the global mode flags (perf_mode_flags_8031) and the
-; channel's CHANNEL_FLAGS_PORTA, and sets CHANNEL_INFO_FLAGS_80. Bits 3-6 are
-; kept.
+; channel's CHANNEL_FLAGS_PORTA, and sets CHANNEL_INFO_FLAGS_MODE_INIT_UNREAD.
+; Bits 3-6 are kept.
 ; =============================================================================
 channel_info_update_mode_flags_50a1:
 ; Load channel flags pointer into BC.
@@ -12991,7 +13001,7 @@ channel_info_update_mode_flags_50a1:
     LDAX        (HL)
 
     ANI         A,11111000b
-    ORI         A,CHANNEL_INFO_FLAGS_80
+    ORI         A,CHANNEL_INFO_FLAGS_MODE_INIT_UNREAD
 
     OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     ORI         A,CHANNEL_INFO_FLAGS_SOLO
@@ -15013,7 +15023,7 @@ _loop_6d13:
     JR          _reset_lfo_entry_6d1c
 
 ; Check if this flag is set, if so, clear it below.
-    OFFI        A,VOICE_DATA_8600_0_2
+    OFFI        A,VOICE_DATA_8600_0_STEPPED
     JR          _next_lfo_entry_6d2d
 
 _reset_lfo_entry_6d1c:
@@ -15026,7 +15036,7 @@ _reset_lfo_entry_6d1c:
 
 _next_lfo_entry_6d2d:
 ; Clear flag.
-    ANI         A,~VOICE_DATA_8600_0_2
+    ANI         A,~VOICE_DATA_8600_0_STEPPED
     DW 00BFh   ;    STAX        (HL+00h)
 
 ; Add 0x10 to move to the next entry.
@@ -15188,7 +15198,7 @@ upd933_check_irq_dca_6dc3:
 ; @NOTE: Returns pointer to 0x8640[voice] in HL.
     CALL        voice_get_pointer_to_voice_data_for_voice_number_7cf8
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ONI         A,VOICE_INFO_8640_13_1
+    ONI         A,VOICE_INFO_8640_13_ACTIVE
     RET
 
 ; Is this the current DCA env step?
@@ -15214,7 +15224,7 @@ upd933_check_irq_dca_6dc3:
     JRE         irq_dca_update_env_step_maybe_6e73
 
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ANI         A,~VOICE_INFO_8640_13_1
+    ANI         A,~VOICE_INFO_8640_13_ACTIVE
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
 
     PUSH        HL
@@ -15228,10 +15238,10 @@ upd933_check_irq_dca_6dc3:
     SHLD        (pointer_to_dca_irq_voice_80e3)
 
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ONI         A,VOICE_INFO_8640_13_8
+    ONI         A,VOICE_INFO_8640_13_RETRIGGER_PENDING
     JRE         _mute_irq_voice_and_exit_6e66
 
-    ANI         A,0F7h
+    ANI         A,(~VOICE_INFO_8640_13_RETRIGGER_PENDING & 0FFh)
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     LDAX        (HL+9)
     STAX        (HL+VOICE_INFO_8640_D_NOTE_INCOMING)
@@ -15242,7 +15252,7 @@ upd933_check_irq_dca_6dc3:
 
     CALL        voice_get_pointer_to_line_pair_voice_7d05
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    OFFI        A,VOICE_INFO_8640_13_1
+    OFFI        A,VOICE_INFO_8640_13_ACTIVE
     JRE         _mute_irq_voice_and_exit_6e66
 
     DW 00AFh   ;    LDAX        (HL+00h)
@@ -15273,7 +15283,7 @@ _tone_mix_partner_is_main_voice_6e48:
 
 _wait_if_partner_active_6e4c:
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    OFFI        A,VOICE_INFO_8640_13_1
+    OFFI        A,VOICE_INFO_8640_13_ACTIVE
     JR          _mute_irq_voice_and_exit_6e66
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
@@ -15282,7 +15292,7 @@ _wait_if_partner_active_6e4c:
 
     CALL        voice_get_pointer_to_line_pair_voice_7d05
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    OFFI        A,VOICE_INFO_8640_13_1
+    OFFI        A,VOICE_INFO_8640_13_ACTIVE
     JR          _mute_irq_voice_and_exit_6e66
 
 _start_group_note_on_6e5e:
@@ -15327,7 +15337,7 @@ upd933_check_irq_dcw_6e86:
 ; @NOTE: Returns pointer to 0x8640[voice] in HL.
     CALL        voice_get_pointer_to_voice_data_for_voice_number_7cf8
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ONI         A,VOICE_INFO_8640_13_1
+    ONI         A,VOICE_INFO_8640_13_ACTIVE
     RET
 
     LDAX        (HL+VOICE_INFO_8640_16)
@@ -15356,7 +15366,7 @@ upd933_check_irq_dco_6ea6:
     ANI         A,00000111b
     CALL        voice_get_pointer_to_voice_data_for_voice_number_7cf8
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ONI         A,VOICE_INFO_8640_13_1
+    ONI         A,VOICE_INFO_8640_13_ACTIVE
     RET
 
     LDAX        (HL+VOICE_INFO_8640_16)
@@ -15456,7 +15466,7 @@ _damp_tone_mix_partner_6f00:
     DMOV        HL,EA
     CALL        upd933_note_on_damp_voice_if_active_6f22
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
-    ONI         A,80h
+    ONI         A,VOICE_INFO_8640_15_LINE_PAIRED
     JR          _pop_voice_ptr_6f18
 
     CALL        voice_get_pointer_to_line_pair_voice_7d05
@@ -15480,9 +15490,9 @@ _restore_interrupts_start_group_6f19:
 ; =============================================================================
 upd933_note_on_damp_voice_if_active_6f22:
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ANI         A,(~VOICE_INFO_8640_13_80 & 0FFh)
+    ANI         A,(~VOICE_INFO_8640_13_CLEAR_PORTA_REQUEST & 0FFh)
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    OFFI        A,VOICE_INFO_8640_13_1
+    OFFI        A,VOICE_INFO_8640_13_ACTIVE
     JR          _voice_active_start_damp_6f31
 
     LDAW        (V_OFFSET(voice_incoming_note_80d6))
@@ -15493,7 +15503,7 @@ _voice_active_start_damp_6f31:
     PUSH        HL
     ORIW        (V_OFFSET(voice_group_flags_80e5)),8
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ORI         A,8
+    ORI         A,VOICE_INFO_8640_13_RETRIGGER_PENDING
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     LDAW        (V_OFFSET(voice_incoming_note_80d6))
     STAX        (HL+VOICE_INFO_8640_9_NOTE_PENDING)
@@ -15689,7 +15699,7 @@ _restore_interrupts_and_exit_7055:
 ; =============================================================================
 voice_set_active_clear_env_flags_705d:
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ORI         A,VOICE_INFO_8640_13_1
+    ORI         A,VOICE_INFO_8640_13_ACTIVE
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     MVI         A,0
     STAX        (HL+VOICE_INFO_8640_16)
@@ -15702,14 +15712,14 @@ voice_set_active_clear_env_flags_705d:
 ; =============================================================================
 voice_calc_note_on_pitch_7068:
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-; @NOTE: No code sets VOICE_INFO_8640_13_80 (only this routine and
-; upd933_note_on_damp_voice_if_active_6f22 clear it),
-; so this jump is always taken and the flag-clearing block below never runs.
-    ONI         A,VOICE_INFO_8640_13_80
+; @NOTE: No code sets VOICE_INFO_8640_13_CLEAR_PORTA_REQUEST (only this
+; routine and upd933_note_on_damp_voice_if_active_6f22 clear it), so this jump
+; is always taken and the flag-clearing block below never runs.
+    ONI         A,VOICE_INFO_8640_13_CLEAR_PORTA_REQUEST
     JR          _calc_pitch_7077
 
 ; Clear the flag.
-    ANI         A,(~VOICE_INFO_8640_13_80 & 0FFh)
+    ANI         A,(~VOICE_INFO_8640_13_CLEAR_PORTA_REQUEST & 0FFh)
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
 
     LDAX        (HL+VOICE_INFO_8640_14_PITCH_MOD_FLAGS)
@@ -15722,7 +15732,7 @@ _calc_pitch_7077:
     MOV         B,A
 
     LDEAX       (HL+VOICE_INFO_8640_1E_PITCH_WORD_PREV)
-    ONI         B,08h
+    ONI         B,VOICE_INFO_8640_14_PITCH_BEND_ENABLED
     JR          _check_vibrato_7092
 
     LDED        (pitch_bend_offset_80cf)
@@ -15736,7 +15746,7 @@ _pitch_bend_polarity_is_positive_708f:
     CALL        add_de_to_ea_clamp_at_ffff_0245
 
 _check_vibrato_7092:
-    ONI         B,1
+    ONI         B,VOICE_INFO_8640_14_VIBRATO_ENABLED
     JR          _clamp_and_double_pitch_70ae
 
     PUSH        EA
@@ -15889,8 +15899,8 @@ _apply_tune_offset_7133:
     MOV         EAH,A
     MVI         A,0
     MOV         EAL,A
-    LDAX        (HL+13h)
-    OFFI        A,020h
+    LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
+    OFFI        A,VOICE_INFO_8640_13_TUNE_OFFSET_NEGATIVE
     JR          _tune_offset_negative_7150
 
     CALL        add_de_to_ea_clamp_at_ffff_0245
@@ -15913,8 +15923,8 @@ _tune_offset_negative_7150:
 _store_target_pitch_715f:
     STEAX       (HL+VOICE_INFO_8640_20_PITCH_WORD_TARGET)
     PUSH        HL
-    LDAX        (HL+15h)
-    OFFI        A,40h
+    LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
+    OFFI        A,VOICE_INFO_8640_15_USES_LINE_2_PARAMS
     JR          _uses_line_2_key_follow_7172
 
     CALL        voice_get_pointer_to_patch_7d0a
@@ -15961,7 +15971,7 @@ _calc_key_follow_717b:
 porta_request_glide_down_719b:
     DI
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ORI         A,VOICE_INFO_8640_13_4 | VOICE_INFO_8640_13_2
+    ORI         A,VOICE_INFO_8640_13_GLIDE_REQUEST_DOWN
     JR          _store_flag_71b0
 
 ; =============================================================================
@@ -15973,7 +15983,7 @@ porta_request_glide_up_71a1:
     DI
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     ANI         A,11111001b
-    ORI         A,VOICE_INFO_8640_13_4
+    ORI         A,VOICE_INFO_8640_13_GLIDE_REQUEST_UP
     JR          _store_flag_71b0
 
 ; =============================================================================
@@ -15984,7 +15994,7 @@ porta_request_glide_stop_71a9:
     DI
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     ANI         A,11111001b
-    ORI         A,VOICE_INFO_8640_13_2
+    ORI         A,VOICE_INFO_8640_13_GLIDE_REQUEST_STOP
 
 _store_flag_71b0:
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
@@ -16378,7 +16388,7 @@ upd933_write_data_in_ea_to_reg_in_c_at_voice_idx_in_hl_733f:
 ; =============================================================================
 voice_damp_voice_d_734d:
     CALL        clear_voice_counter_index_d_7d83
-    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_10
+    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_DAMP
     JR          voice_end_envelopes_voice_d_736e
 
 ; =============================================================================
@@ -16386,7 +16396,7 @@ voice_damp_voice_d_734d:
 ; =============================================================================
 voice_damp_all_7354:
     CALL        clear_voice_counter_array_7d90
-    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_10
+    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_DAMP
     MVIW        (V_OFFSET(voice_bitmask_80d4)),0FFh
     MVIW        (V_OFFSET(voice_number_80d3)),0
     MVI         A,0
@@ -16406,7 +16416,7 @@ note_off_defer_if_midi_7363:
     RET
 
 ; =============================================================================
-; Normal note-off for voice D (clears the damp flag FLAGS_80C9_10, falls into
+; Normal note-off for voice D (clears the damp flag FLAGS_80C9_DAMP, falls into
 ; voice_end_envelopes_voice_d_736e).
 ; =============================================================================
 note_off_release_voice_d_736b:
@@ -16414,7 +16424,7 @@ note_off_release_voice_d_736b:
 ; Falls-through below.
 
 ; =============================================================================
-; End the note on voice D's group: release (FLAGS_80C9_10 clear) or fast damp
+; End the note on voice D's group: release (FLAGS_80C9_DAMP clear) or fast damp
 ; (set). Falls into voice_end_envelopes_bitmask_7376. MAME-verified.
 ; =============================================================================
 voice_end_envelopes_voice_d_736e:
@@ -16503,7 +16513,7 @@ voice_end_glide_if_solo_tone_mix_73c7:
 
     DI
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ORI         A,VOICE_INFO_8640_13_40 | VOICE_INFO_8640_13_10
+    ORI         A,VOICE_INFO_8640_13_FINISH_GLIDE | VOICE_INFO_8640_13_GLIDE_ENDED_UNREAD
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     EI
     RET
@@ -16511,9 +16521,9 @@ voice_end_glide_if_solo_tone_mix_73c7:
 ; =============================================================================
 ; Note-off for one voice. Moves the DCA/DCW/DCO envelopes into release: an
 ; envelope holding at its sustain step (+16 bit 4/5/6) advances to the following
-; step; one that hasn't reached sustain jumps to its END step. If FLAGS_80C9_10
-; (damp) is set, the DCA is forced to 0 instead (voice_dca_damp_7762). No-op
-; unless +13 bit 0 (voice sounding). Clears +13 bit 3.
+; step; one that hasn't reached sustain jumps to its END step. If
+; FLAGS_80C9_DAMP is set, the DCA is forced to 0 instead (voice_dca_damp_7762).
+; No-op unless +13 bit 0 (voice sounding). Clears +13 bit 3.
 ; HL: Voice data (0x8640[voice])
 ; =============================================================================
 voice_release_envelopes_73d4:
@@ -16523,9 +16533,9 @@ voice_release_envelopes_73d4:
     ORI         MKL,0FFh
 
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ANI         A,(~VOICE_INFO_8640_13_8)
+    ANI         A,(~VOICE_INFO_8640_13_RETRIGGER_PENDING)
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ONI         A,VOICE_INFO_8640_13_1
+    ONI         A,VOICE_INFO_8640_13_ACTIVE
     JR          _jump_to_exit_73f9
 
 ; Flag set.
@@ -16538,7 +16548,7 @@ voice_release_envelopes_73d4:
 
 ; DE = Pointer to Patch buffer edit[DCA1/2 env step end].
     DMOV        DE,EA
-    ONIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_10
+    ONIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_DAMP
     JR          _flag_clear_73fb
 
 ; A = env step end.
@@ -16818,10 +16828,11 @@ upd933_data_pitch_mod_level_clear_7527:
 
 ; =============================================================================
 ; Computes the voice's pitch offset: global tune (upd933_data_master_tune_80ca,
-; sign FLAGS_80C8_20) +/- patch detune (even, line-paired voices only, i.e. the
-; 1'/2' line) +/- patch octave (12 semitones). Stores the magnitude at +1C/+1D
-; (8.8 semitones) and the sign in +13 bit 5, rebuilds the +1E (prev) and +20
-; (target) pitch words from notes +0B/+0D, and flags +15 bit 5 (pitch resend).
+; sign FLAGS_80C8_MASTER_TUNE_NEGATIVE) +/- patch detune (even, line-paired
+; voices only, i.e. the 1'/2' line) +/- patch octave (12 semitones). Stores
+; the magnitude at +1C/+1D (8.8 semitones) and the sign in +13 bit 5, rebuilds
+; the +1E (prev) and +20 (target) pitch words from notes +0B/+0D, and flags
+; +15 bit 5 (pitch resend).
 ; HL: Voice data.
 ; =============================================================================
 voice_update_tuning_offset_752a:
@@ -16845,8 +16856,8 @@ _even_numbered_voice_7536:
     JR          _even_paired_voice_add_detune_7548
 
 _global_tune_only_7540:
-    MVI         H,20h
-    BIT         FLAGS_80C8_20_BIT,(V_OFFSET(pitch_flags_80c8))
+    MVI         H,VOICE_INFO_8640_13_TUNE_OFFSET_NEGATIVE
+    BIT         FLAGS_80C8_MASTER_TUNE_NEGATIVE_BIT,(V_OFFSET(pitch_flags_80c8))
     MVI         H,0
     JRE         _apply_octave_757e
 
@@ -16862,27 +16873,27 @@ _even_paired_voice_add_detune_7548:
     ONI         A,1
     JR          _detune_positive_7567
 
-    BIT         FLAGS_80C8_20_BIT,(V_OFFSET(pitch_flags_80c8))
+    BIT         FLAGS_80C8_MASTER_TUNE_NEGATIVE_BIT,(V_OFFSET(pitch_flags_80c8))
     JR          _detune_negative_global_positive_7560
 
-    ORI         H,020h
+    ORI         H,VOICE_INFO_8640_13_TUNE_OFFSET_NEGATIVE
     JR          _offset_detune_plus_global_7579
 
 _detune_negative_global_positive_7560:
     DGT         EA,BC
     JR          _offset_global_minus_detune_7570
 
-    ORI         H,020h
+    ORI         H,VOICE_INFO_8640_13_TUNE_OFFSET_NEGATIVE
     JR          _offset_detune_minus_global_7576
 
 _detune_positive_7567:
-    BIT         FLAGS_80C8_20_BIT,(V_OFFSET(pitch_flags_80c8))
+    BIT         FLAGS_80C8_MASTER_TUNE_NEGATIVE_BIT,(V_OFFSET(pitch_flags_80c8))
     JR          _offset_detune_plus_global_7579
 
     DLT         EA,BC
     JR          _offset_detune_minus_global_7576
 
-    ORI         H,020h
+    ORI         H,VOICE_INFO_8640_13_TUNE_OFFSET_NEGATIVE
 _offset_global_minus_detune_7570:
     DMOV        DE,EA
     DMOV        EA,BC
@@ -16916,13 +16927,13 @@ _apply_octave_757e:
     JRE         _store_tuning_offset_75b3
 
 ; Octave setting is -1.
-    ONI         B,020h
+    ONI         B,VOICE_INFO_8640_13_TUNE_OFFSET_NEGATIVE
     JR          _octave_opposes_offset_sign_75a1
 
     JR          _octave_adds_to_offset_759b
 
 _octave_setting_is_1_7597:
-    OFFI        B,020h
+    OFFI        B,VOICE_INFO_8640_13_TUNE_OFFSET_NEGATIVE
     JR          _octave_opposes_offset_sign_75a1
 
 _octave_adds_to_offset_759b:
@@ -16940,7 +16951,7 @@ _octave_opposes_offset_sign_75a1:
     JR          _store_offset_semitones_75b2
 
 _offset_crosses_zero_flip_sign_75a8:
-    XRI         B,020h
+    XRI         B,VOICE_INFO_8640_13_TUNE_OFFSET_NEGATIVE
     DMOV        DE,EA
     LXI         EA,0c00h
     DSUB        EA,DE
@@ -16952,8 +16963,8 @@ _store_tuning_offset_75b3:
     POP         HL
     DI
     STEAX       (HL+01ch)
-    LDAX        (HL+13h)
-    ANI         A,0dfh
+    LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
+    ANI         A,(~VOICE_INFO_8640_13_TUNE_OFFSET_NEGATIVE & 0FFh)
     ORA         A,B
     STAX        (HL+13h)
     EI
@@ -16963,7 +16974,7 @@ _store_tuning_offset_75b3:
     MOV         EAL,A
     LDAX        (HL+0bh)
     MOV         EAH,A
-    OFFI        B,020h
+    OFFI        B,VOICE_INFO_8640_13_TUNE_OFFSET_NEGATIVE
     JR          _subtract_offset_from_prev_note_75d1
 
     CALL        add_de_to_ea_clamp_at_ffff_0245
@@ -16978,7 +16989,7 @@ _store_prev_pitch_75d4:
     MOV         EAL,A
     LDAX        (HL+0dh)
     MOV         EAH,A
-    OFFI        B,020h
+    OFFI        B,VOICE_INFO_8640_13_TUNE_OFFSET_NEGATIVE
     JR          _subtract_offset_from_target_note_75e6
 
     CALL        add_de_to_ea_clamp_at_ffff_0245
@@ -16989,9 +17000,9 @@ _subtract_offset_from_target_note_75e6:
 _store_target_pitch_75e9:
     STEAX       (HL+020h)
     DI
-    LDAX        (HL+15h)
-    ORI         A,020h
-    STAX        (HL+15h)
+    LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
+    ORI         A,VOICE_INFO_8640_15_PITCH_RESEND_PENDING
+    STAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
     EI
     RET
 
@@ -17142,7 +17153,7 @@ voice_load_patch_7656:
     DW 00AFh   ;    LDAX        (HL+00h)
     ANI         A,3
     OFFI        A,2
-    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_1
+    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_PAIRED_LINES
     MVI         B,0
     ONI         A,1
     JR          _store_line_2_select_7684
@@ -17156,7 +17167,7 @@ voice_load_patch_7656:
 _store_line_2_select_7684:
     MOV         A,B
     STAW        (V_OFFSET(voice_load_line_2_select_80e6))
-    OFFIW       (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_1
+    OFFIW       (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_PAIRED_LINES
     JR          _two_line_patch_odd_voices_first_768f
 
     CALL        voice_apply_patch_to_masked_voices_76da
@@ -17238,10 +17249,10 @@ _voice_loop_76dd:
     LDED        (voice_load_lfo_pointer_80d7)
     DMOV        EA,DE
     STEAX       (HL+7)
-    OFFIW       (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_2
+    OFFIW       (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_LFO_BLOCK_LOADED
     JR          _lfo_block_already_set_7712
 
-    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_2
+    ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_LFO_BLOCK_LOADED
 
     PUSH        HL
     LHLD        (voice_load_patch_pointer_80d1)
@@ -17272,7 +17283,7 @@ _lfo_block_already_set_7712:
     JR          _toggle_line_paired_flag_772e
 
 _voice_already_line_paired_772a:
-    OFFIW       (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_1
+    OFFIW       (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_PAIRED_LINES
     JR          _select_line_params_7730
 
 _toggle_line_paired_flag_772e:
@@ -17588,7 +17599,7 @@ _restore_interrupt_masking_and_exit_7874:
 ; =============================================================================
 voice_porta_glide_to_new_note_7878:
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ONI         A,VOICE_INFO_8640_13_8
+    ONI         A,VOICE_INFO_8640_13_RETRIGGER_PENDING
     JR          _no_retrigger_pending_788c
 
     LDAX        (HL+VOICE_INFO_8640_9_NOTE_PENDING)
@@ -17616,7 +17627,7 @@ _no_retrigger_pending_788c:
 
 _porta_flag_set_7899:
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
-    ONI         A,VOICE_INFO_8640_15_8
+    ONI         A,VOICE_INFO_8640_15_GLIDING
     JRE         _start_glide_from_target_7921
 
     LDAX        (HL+VOICE_INFO_8640_10_ACC_HIGH)
@@ -17649,14 +17660,14 @@ _glide_in_progress_78bd:
     JR          _glide_position_not_new_note_78c9
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
-    ONI         A,010h
-    JR          _reverse_prev_above_target_78e4
+    ONI         A,VOICE_INFO_8640_15_PORTA_DESCENDING
+    JR          _reverse_to_descending_78e4
 
-    JR          _reverse_prev_below_target_78d7
+    JR          _reverse_to_ascending_78d7
 
 _glide_position_not_new_note_78c9:
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
-    ONI         A,010h
+    ONI         A,VOICE_INFO_8640_15_PORTA_DESCENDING
     JR          _gliding_up_check_reversal_78de
 
     LDAW        (V_OFFSET(voice_incoming_note_80d6))
@@ -17665,7 +17676,7 @@ _glide_position_not_new_note_78c9:
     GTA         C,A
     JRE         _retarget_glide_same_direction_78ff
 
-_reverse_prev_below_target_78d7:
+_reverse_to_ascending_78d7:
     LDAX        (HL+0ah)
     SUI         A,1
     STAX        (HL+0bh)
@@ -17676,7 +17687,7 @@ _gliding_up_check_reversal_78de:
     GTAW        (V_OFFSET(voice_incoming_note_80d6))
     JR          _retarget_glide_same_direction_78ff
 
-_reverse_prev_above_target_78e4:
+_reverse_to_descending_78e4:
     LDAX        (HL+0ah)
     ADI         A,1
     STAX        (HL+0bh)
@@ -17905,7 +17916,7 @@ voice_set_portamento_flag_79be:
 
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     NEI         C,0
-    ORI         A,VOICE_INFO_8640_13_40
+    ORI         A,VOICE_INFO_8640_13_FINISH_GLIDE
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     RET
 
@@ -17930,7 +17941,7 @@ pitch_bend_range_modified_79d0:
 _store_and_exit_79e2:
     DI
     SDED        (pitch_bend_increment_80c0)
-    ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_8
+    ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_BEND_RANGE_CHANGED
     EI
     RET
 
@@ -17940,16 +17951,18 @@ _bend_range_zero_79ec:
 
 ; =============================================================================
 ; EA: key transpose + master tune, sign-magnitude (bit 15 = negative). Stores
-; the magnitude in upd933_data_master_tune_80ca, the sign in FLAGS_80C8_20, and
-; recomputes every voice's tuning (voice_update_tuning_offset_752a).
+; the magnitude in upd933_data_master_tune_80ca, the sign in
+; FLAGS_80C8_MASTER_TUNE_NEGATIVE, and recomputes every voice's tuning
+; (voice_update_tuning_offset_752a).
 ; =============================================================================
 tuning_apply_to_all_voices_79f0:
     DMOV        DE,EA
     MOV         A,D
     ANI         D,7Fh
-    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_20
-    OFFI        A,FLAGS_80C8_80
-    ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_20
+    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_MASTER_TUNE_NEGATIVE
+; A holds EA bit 15: the sign.
+    OFFI        A,80h
+    ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_MASTER_TUNE_NEGATIVE
     SDED        (upd933_data_master_tune_80ca)
 
 ; Loops over each voice?
@@ -18083,12 +18096,12 @@ _run_full_routine_7a5d:
     JRE         _wheel_smooth_and_send_midi_bend_7ac9
 
 ; Pitch bend change was invalid.
-    BIT         FLAGS_80C8_8_BIT,(V_OFFSET(pitch_flags_80c8))
+    BIT         FLAGS_80C8_BEND_RANGE_CHANGED_BIT,(V_OFFSET(pitch_flags_80c8))
     JRE         _update_voice_pitches_7b41
 
 ; Clear this bit, if set.
-; This bit is set when bend range is changed?
-    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_8
+; Set by pitch_bend_range_modified_79d0.
+    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_BEND_RANGE_CHANGED
     JRE         _calc_wheel_bend_offset_7b09
 
 _pitch_bend_wheel_inactive_7a9d:
@@ -18238,10 +18251,10 @@ _voice_pitch_loop_7b4f:
     DI
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     MOV         D,A
-    OFFI        A,VOICE_INFO_8640_13_1
+    OFFI        A,VOICE_INFO_8640_13_ACTIVE
     JR          _process_voice_7b5e
 
-    ANI         A,(~VOICE_INFO_8640_13_40)
+    ANI         A,(~VOICE_INFO_8640_13_FINISH_GLIDE)
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     EI
     JMP         _move_to_next_voice_7ce0
@@ -18250,21 +18263,21 @@ _process_voice_7b5e:
     LDEAX       (HL+VOICE_INFO_8640_14_PITCH_MOD_FLAGS)
 ; C = HL+14, B = HL+15.
     DMOV        BC,EA
-    ANI         A,110b
+    ANI         A,VOICE_INFO_8640_13_GLIDE_REQUEST_MASK
     NEI         A,0
     JR          _clear_glide_mailbox_7b7a
 
-    EQI         A,2
+    EQI         A,VOICE_INFO_8640_13_GLIDE_REQUEST_STOP
     JR          _glide_start_request_7b6e
 
-    ANI         B,~VOICE_INFO_8640_15_8
+    ANI         B,~VOICE_INFO_8640_15_GLIDING
     JR          _clear_glide_mailbox_7b7a
 
 _glide_start_request_7b6e:
     ANI         B,~VOICE_INFO_8640_15_PORTA_DESCENDING
-    ORI         B,VOICE_INFO_8640_15_8
+    ORI         B,VOICE_INFO_8640_15_GLIDING
 
-    NEI         A,4
+    NEI         A,VOICE_INFO_8640_13_GLIDE_REQUEST_UP
     JR          _clear_glide_mailbox_7b7a
 
     ORI         B,VOICE_INFO_8640_15_PORTA_DESCENDING
@@ -18274,10 +18287,10 @@ _clear_glide_mailbox_7b7a:
     ANI         A,10111001b
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     EI
-    ONI         B,VOICE_INFO_8640_15_8
+    ONI         B,VOICE_INFO_8640_15_GLIDING
     JRE         _no_glide_7bd3
 
-    ONI         D,40h
+    ONI         D,VOICE_INFO_8640_13_FINISH_GLIDE
     JR          _glide_advance_accumulator_7b8c
 
     LDAX        (HL+VOICE_INFO_8640_C_NOTE_DISTANCE)
@@ -18303,7 +18316,7 @@ _glide_advance_accumulator_7b8c:
     JR          _glide_offset_pitch_7bba
 
 _glide_finished_7bab:
-    ANI         B,0F7h
+    ANI         B,~VOICE_INFO_8640_15_GLIDING
     STAX        (HL+VOICE_INFO_8640_10_ACC_HIGH)
     MVI         A,0
     STAX        (HL+VOICE_INFO_8640_E_ACCUMULATOR_LSB)
@@ -18328,13 +18341,13 @@ _glide_descending_7bc9:
     CALL        subtract_de_from_ea_clamp_at_0_024b
 
 _store_glide_pitch_7bcc:
-    ONI         B,VOICE_INFO_8640_15_8
+    ONI         B,VOICE_INFO_8640_15_GLIDING
     STEAX       (HL+VOICE_INFO_8640_1E_PITCH_WORD_PREV)
     JR          _check_pitch_bend_7bea
 
 _no_glide_7bd3:
     LDEAX       (HL+VOICE_INFO_8640_1E_PITCH_WORD_PREV)
-    ONI         C,VOICE_INFO_8640_14_8
+    ONI         C,VOICE_INFO_8640_14_PITCH_BEND_ENABLED
     JR          _no_pitch_bend_7bdb
 
     JR          _apply_pitch_bend_7bee
@@ -18357,7 +18370,7 @@ _no_pitch_bend_7bdb:
     JRE         _prepare_pitch_value_for_upd933_7cbc
 
 _check_pitch_bend_7bea:
-    ONI         C,VOICE_INFO_8640_14_8
+    ONI         C,VOICE_INFO_8640_14_PITCH_BEND_ENABLED
     JR          _check_vibrato_7bfc
 
 _apply_pitch_bend_7bee:
@@ -18386,10 +18399,10 @@ _apply_vibrato_7c01:
     DMOV        HL,EA
 
     DW 00AFh   ;    LDAX        (HL+00h)
-    OFFI        A,VOICE_DATA_8600_0_2
+    OFFI        A,VOICE_DATA_8600_0_STEPPED
     JRE         _load_lfo_output_7caa
 
-    ORI         A,VOICE_DATA_8600_0_2
+    ORI         A,VOICE_DATA_8600_0_STEPPED
     DW 00BFh   ;    STAX        (HL+00h)
 
     LDEAX       (HL+VOICE_DATA_8600_8)
@@ -18431,10 +18444,10 @@ _lfo_phase_second_half_7c44:
 _store_lfo_phase_7c4d:
     DMOV        EA,DE
     STEAX       (HL+VOICE_DATA_8600_A)
-    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_1
+    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_LFO_NEGATIVE
     DADD        EA,DE
     SKN         CY
-    ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_1
+    ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_LFO_NEGATIVE
     MOV         A,EAH
     MOV         C,A
 
@@ -18443,11 +18456,11 @@ _store_lfo_phase_7c4d:
     JR          _7c6f
 
     MVI         C,0
-    BIT         FLAGS_80C8_1_BIT,(V_OFFSET(pitch_flags_80c8))
+    BIT         FLAGS_80C8_LFO_NEGATIVE_BIT,(V_OFFSET(pitch_flags_80c8))
     JRE         _scale_lfo_value_7c8e
 
     MVI         C,0FFh
-    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_1
+    ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_LFO_NEGATIVE
     JRE         _scale_lfo_value_7c8e
 
 _7c6f:
@@ -18455,7 +18468,7 @@ _7c6f:
     ONI         A,100b
     JR          _7c76
 
-    BIT         FLAGS_80C8_1_BIT,(V_OFFSET(pitch_flags_80c8))
+    BIT         FLAGS_80C8_LFO_NEGATIVE_BIT,(V_OFFSET(pitch_flags_80c8))
     JR          _scale_lfo_value_7c8e
 
     JR          _invert_lfo_value_7c7b
@@ -18464,7 +18477,7 @@ _7c76:
     ONI         A,020h
     JR          _lfo_wave_triangle_7c7f
 
-    BIT         FLAGS_80C8_1_BIT,(V_OFFSET(pitch_flags_80c8))
+    BIT         FLAGS_80C8_LFO_NEGATIVE_BIT,(V_OFFSET(pitch_flags_80c8))
 
 _invert_lfo_value_7c7b:
     XRI         C,0FFh
@@ -18500,8 +18513,8 @@ _scale_lfo_value_7c8e:
 
     DW 00AFh   ;    LDAX        (HL+00h)
     ANI         A,0FEh
-    OFFIW       (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_1
-    ORI         A,1
+    OFFIW       (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_LFO_NEGATIVE
+    ORI         A,VOICE_DATA_8600_0_LFO_NEGATIVE
     DW 00BFh   ;    STAX        (HL+00h)
     EI
 
@@ -18619,7 +18632,7 @@ voice_vibrato_skip_if_lfo_positive_7d0f:
     DW 00ABh   ;    LDAX        (DE+00h)
     POP         EA
     POP         DE
-    OFFI        A,1
+    OFFI        A,VOICE_DATA_8600_0_LFO_NEGATIVE
     RET
     RETS
 
@@ -18642,7 +18655,7 @@ _voice_loop_7d29:
     JR          _clear_pitch_bend_flag_7d47
 
     LDAX        (HL+VOICE_INFO_8640_14_PITCH_MOD_FLAGS)
-    ORI         A,VOICE_INFO_8640_14_8
+    ORI         A,VOICE_INFO_8640_14_PITCH_BEND_ENABLED
     STAX        (HL+VOICE_INFO_8640_14_PITCH_MOD_FLAGS)
 
 _move_to_next_voice_7d32:
