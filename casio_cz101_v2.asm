@@ -411,16 +411,18 @@ LCD_FLAGS_CURSOR_ENABLE_BIT:                    EQU 7
 
 PATCH_PFLAG_LINE_SELECT_1:                      EQU 0
 PATCH_PFLAG_LINE_SELECT_2:                      EQU 1
-PATCH_PFLAG_LINE_SELECT_1_2:                    EQU 2
-PATCH_PFLAG_LINE_SELECT_1_1:                    EQU 3
+PATCH_PFLAG_LINE_SELECT_1_1:                    EQU 2
+PATCH_PFLAG_LINE_SELECT_1_2:                    EQU 3
 
 PATCH_PFLAG_OCTAVE_MASK:                        EQU 0Ch
 
 ; Line Select Values.
 ; 0b00: Line 1.
 ; 0b01: Line 2.
-; 0b10: Line 1+2.
-; 0b11: Line 1+1.
+; 0b10: Line 1+1' (both voices of a pair use line 1; the partner is detuned).
+; 0b11: Line 1+2' (the partner voice uses line 2, detuned).
+; Verified in MAME: the LED lit and the voices given line-2 parameters for each
+; value match this encoding.
 PATCH_PFLAG:                                    EQU 00h
 PATCH_DETUNE_POLARITY:                          EQU 01h
 PATCH_DETUNE_FINE:                              EQU 02h
@@ -1876,7 +1878,7 @@ _initialise_dca_env_ui_2166:
 ; Skips on return if:
 ; - Line select 2, and DCO1/DCW1/DCA1 screen active.
 ; - Line select 1, and DCO2/DCW2/DCA2 screen active.
-; - Line select 1+2, and DCO2/DCW2/DCA2 screen active.
+; - Line select 1+1', and DCO2/DCW2/DCA2 screen active.
 ; =============================================================================
 skips_on_return_based_on_ui_screen_and_line_select_2185:
 ; Load the pflag setting.
@@ -1885,8 +1887,8 @@ skips_on_return_based_on_ui_screen_and_line_select_2185:
 ; Mask the line select setting.
     ANI         A,00000011b
 
-; Return if line select is set to 1+1.
-    NEI         A,PATCH_PFLAG_LINE_SELECT_1_1       ; Skip if (r≠byte)
+; Return if line select is set to 1+2' (both lines' screens are valid).
+    NEI         A,PATCH_PFLAG_LINE_SELECT_1_2       ; Skip if (r≠byte)
     RET
 
 ; Is line 2 selected?
@@ -8847,7 +8849,7 @@ intein_intad_occurred_4140:
 
 ; =============================================================================
 ; Arguments:
-; C:  Number of bytes to clear.
+; C:  Number of bytes to clear (Clears C+1 bytes).
 ; DE: Pointer to the memory block to clear.
 ; =============================================================================
 clear_memory_block_4144:
@@ -8887,14 +8889,14 @@ clear_voice_note_numbers_419a:
     JRE         clear_buffer_41c1
 
 ; =============================================================================
-keyboard_clear_state_UNKNOWN_41a1:
+input_clear_keyboard_state_41a1:
     MVI         C,53
     LXI         DE,keyboard_key_states_8130
     CALL        clear_memory_block_4144
     RET
 
 ; =============================================================================
-UNKNOWN_clear_42_bytes_at_8166_41aa:
+input_clear_switch_state_41aa:
     MVI         C,41
     LXI         DE,input_group_kc10_8166
     CALL        clear_memory_block_4144
@@ -8960,7 +8962,7 @@ UNKNOWN_patch_load_41d8:
 
     POP         BC
     CALL        UNKNOWN_channel_setup_7793
-    CALL        keyboard_clear_state_UNKNOWN_41a1
+    CALL        input_clear_keyboard_state_41a1
     POP         HL
     RET
 
@@ -8976,7 +8978,7 @@ UNKNOWN_solo_mode_patch_load_41f5:
 
     CALL        keyboard_set_all_notes_off_4225
     CALL        keyboard_handle_active_keys_472e
-    CALL        keyboard_clear_state_UNKNOWN_41a1
+    CALL        input_clear_keyboard_state_41a1
 
 LAB_4208:
     POP         HL
@@ -9273,7 +9275,7 @@ reset_4333:
     EXA
 
     CALL        reset_setup_port_modes_4358
-    CALL        UNKNOWN_clears_blocks_of_memory_43a1
+    CALL        reset_clear_volatile_ram_43a1
     CALL        clears_memory_43d8
     CALL        led_reset_4388
     CALL        lcd_init_43f0
@@ -9346,9 +9348,9 @@ led_reset_4388:
     RET
 
 ; =============================================================================
-UNKNOWN_clears_blocks_of_memory_43a1:
-    CALL        keyboard_clear_state_UNKNOWN_41a1
-    CALL        UNKNOWN_clear_42_bytes_at_8166_41aa
+reset_clear_volatile_ram_43a1:
+    CALL        input_clear_keyboard_state_41a1
+    CALL        input_clear_switch_state_41aa
     LXI         DE,voice_note_numbers_8190
     MVI         C,0Fh
     CALL        clear_memory_block_4144
@@ -13255,7 +13257,7 @@ UNKNOWN_called_when_patch_value_modified_1_52ed:
 ; Skips on return if:
 ; - Line select 2, and DCO1/DCW1/DCA1 screen active.
 ; - Line select 1, and DCO2/DCW2/DCA2 screen active.
-; - Line select 1+2, and DCO2/DCW2/DCA2 screen active.
+; - Line select 1+1', and DCO2/DCW2/DCA2 screen active.
     CALL        skips_on_return_based_on_ui_screen_and_line_select_2185
     CALL        MAYBE_patch_compare_restore_4eb3
 

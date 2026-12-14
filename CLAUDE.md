@@ -202,7 +202,7 @@ map directly onto the `CHANNEL_INFO_FLAGS_*` bits driving NOTE ON/OFF dispatch
 (`note_on_jumpoff_47db`/`note_off_jumpoff_4815`, casio_cz101_v2.asm ~10300):
 
 - **Basic/Poly mode** (default, `SOLO`/`TONE MIX` both off): up to 8-voice polyphony (1 DCO/voice) or
-  4-voice (2 DCOs/voice, Line Select 1+2/1+1'), voices dynamically allocated from a shared pool per
+  4-voice (2 DCOs/voice, Line Select 1+2'/1+1'), voices dynamically allocated from a shared pool per
   channel (`note_on_basic_mode_find_voice_48d6`).
 - **Solo mode** (`SOLO` key, `CHANNEL_INFO_FLAGS_SOLO`): "Only one note can now be played at a time,
   and the note played last will sound" — last-note-priority mono. This is what
@@ -225,8 +225,12 @@ matching `currently_selected_solo_midi_channel_8025`/`midi_incoming_solo_voice_i
 `midi_solo_max_voice_index_8035` in the RAM equates.
 
 Line Select (`channel_pflags_0_801b` bit 1, etc.) chooses which DCO/DCW/DCA line(s) a channel uses:
-Line 1, Line 2, Line 1+2 (both, undetuned), or Line 1+1' (Line 1 plus a detuned copy of itself, for
-chorus/ensemble effects). `DETUNE` is what produces that detuned "1'"/"2'" variant of either line.
+Line 1, Line 2, Line 1+1' (Line 1 plus a detuned copy of itself, for chorus/ensemble effects), or
+Line 1+2' (Line 1 plus a detuned Line 2). `DETUNE` is what produces that detuned "1'"/"2'" variant.
+The PFLAG encoding is 0 = 1, 1 = 2, **2 = 1+1', 3 = 1+2'** (`PATCH_PFLAG_LINE_SELECT_*`), verified in
+MAME: cycling the Line Select button, value 2 lights the 1+1' LED and gives no voice line-2
+parameters, while value 3 lights 1+2' and gives the even (partner, detuned) voices 0/2/4/6 line-2
+parameters. The pair modes put the detuned partner on the even voice.
 
 ## Source layout (`casio_cz101_v2.asm`)
 
@@ -264,6 +268,8 @@ Single file, organized top-to-bottom as:
   - **Voice** — one of the 8 simultaneous notes the synth can produce, allocated across channels.
   - **Patch** — a storable/recallable tone (Casio's manual calls this a "voice", which is why the
     terms above diverge from it).
+- All routines pertaining to voices share the single prefix `voice_`, whether they affect one voice
+  or several: e.g. `voice_set_vibrato_flag_7978`, never `voices_set_vibrato_flag_7978`.
 - Section banners use the `; ====...====` rule (80 `=` chars) above/below a heading comment.
 - `@TODO:`, `@NOTE:`, `@UNSURE:` prefixes mark open questions/uncertain reasoning inline; `@COMPLETE`
   marks a routine considered fully understood. Grep for these to find open reverse-engineering work.
@@ -331,7 +337,7 @@ Offset `+14h` is a flags byte. Toggling **Portamento On/Off** on the front panel
 
 Distinct from that, `UNKNOWN_called_during_irq_7d1d` (the loop labelled `_voice_loop_7d29`) walks
 the same field across all 8 entries setting **bit 3** (`ORI A,08h`) or masking to `11h`, selected by
-a per-voice bitmask in internal RAM `0FFD4h` that is shifted right once per iteration — so bit *n*
+a per-voice bitmask in RAM `80D4h` (`UNKNOWN_voice_number_bitmask_80D4`, read via `V_OFFSET`) that is shifted right once per iteration — so bit *n*
 of that mask selects voice *n*. Both act on `+14h`, but they are different bits and different code.
 
 ### Verifying a guess against the running machine
@@ -365,7 +371,7 @@ instruction itself.
 | --- | --- | --- |
 | `+0F/+10` | `7BA1` | `+0E` is written separately at `7B93`, so it is its own byte — matches `_F_WORD` |
 | `+14/+15` | `7CDD` | a `STEAX` writes both flag bytes as one word; `7D30` writes `+14` alone |
-| `+11/+12` | `70B8` | frequency; clamped to `7100h` immediately above, at `70AE` |
+| `+11/+12` | `70B8` | μPD933 7.9 pitch word (not a frequency); clamped to `7100h` immediately above, at `70AE` |
 | `+1E/+1F` | `7143`, `7153` | word, though `_1E_PITCH_UNKNOWN` is defined as a single byte |
 | `+20/+21` | `715F` | word; `_20` and `_21` are defined separately |
 | `+23/+24` | `711A` | word; there is no `_24` constant at all |
@@ -401,13 +407,13 @@ Watching every write to the table during a Solo-mode glide shows **the audible r
   which is target-like, not a ramp
 
 So the earlier reading — `+1E/+1F` as the gliding pitch with `+0F/+10` as its step — is
-**backwards**. The structure instead keeps **previous and target frequencies** either side of a
+**backwards**. The structure instead keeps **previous and target pitches** either side of a
 sweeping accumulator, the same shape as the DX7/DX9 firmware:
 
 | Field | Role |
 | --- | --- |
-| `+1E/+1F` | frequency the glide started from (`_1E_PREV_FREQ_WORD`) |
-| `+20/+21` | frequency it is heading to (`_20_TARGET_FREQ_WORD`) |
+| `+1E/+1F` | pitch the glide started from (`_1E_PREV_FREQ_WORD`) |
+| `+20/+21` | pitch it is heading to (`_20_TARGET_FREQ_WORD`) |
 | `+0E/+0F/+10` | 24-bit accumulator sweeping between them |
 
 Confirmed with a control: holding two notes in Solo mode with portamento **on**, `+1Eh` stayed at
@@ -415,7 +421,9 @@ the first note's value (`3BF8`) while `+20h` held the second's (`57F8`) for **38
 with the accumulator taking 38 distinct values across that window, and the `+14h` PORTA bit read as
 set throughout. With portamento **off** the two words never diverged in 70 samples. Outside a glide
 both hold the current note's value, which is why they looked like duplicates at first. Both are
-half the value of `+11h/+12h` for the same note.
+half the value of `+11h/+12h` for the same note: they are pitch in 8.8 **semitones**, not frequency
+(high byte = μPD933 note number = MIDI note − 7, per `4aba`; doubled into the 7.9 word at `LAB_70ae`).
+The `_FREQ_WORD` constant names predate this and are misleading.
 
 `@UNSURE:` exactly how the accumulator feeds the μPD933 has not been traced.
 
