@@ -5680,7 +5680,7 @@ selected_solo_voice_same_as_midi_channel_32f9:
 ; Test if the incoming patch index is equal to the
 ; tone mix patch index?
 ; Return if equal.
-    EQAW        (V_OFFSET(patch_index_tone_mix_8007))   ; Skip if A == 08037h.
+    EQAW        (V_OFFSET(patch_index_tone_mix_8007))   ; Skip if A == (08007h).
     CALL        midi_process_prog_change_solo_tone_mix_active_UNKNOWN_4f2d
     RET
 tone_mix_inactive_3304:
@@ -10677,7 +10677,8 @@ note_on_basic_mode_find_voice_single_line_48f9:
 ; If a free voice is not found, loop from the start of the array until the
 ; last used voice is reached.
 _find_voice_from_end_loop_4900:
-; If the voice at (HL) is active, exit.
+; If the voice at (HL) is free (bit 7 clear), use it.
+; ONAX skips the jump when the voice is active.
     ONAX        (HL+)                               ; Skip if (A & rpa != 0)
     JRE         note_on_basic_mode_voice_found_from_end_4928
 
@@ -10713,7 +10714,8 @@ note_on_basic_mode_find_voice_two_lines_490e:
 ; If a free voice is not found, loop from the start of the array until the
 ; last used voice is reached.
 _find_voice_from_end_loop_491a:
-; If the voice at (HL) is active, exit.
+; If the voice at (HL) is free (bit 7 clear), use it.
+; ONAX skips the jump when the voice is active.
     ONAX        (HL+)
     JR          note_on_basic_mode_voice_found_from_end_4928
 
@@ -11958,7 +11960,7 @@ input_vibrato_4db6:
     MVIW        (V_OFFSET(ignore_sending_vibrato_enable_cc_8023)),0
 
 ; =============================================================================
-; A: Voice Flags
+; A: Channel flags (CHANNEL_FLAGS_*).
 ; =============================================================================
 UNKNOWN_vibrato_4dc9:
 ; D = Selected MIDI voice.
@@ -12871,7 +12873,8 @@ midi_process_mode_change_poly_unknown_UNKNOWN_510c:
 
 ; =============================================================================
 midi_solo_mode_voice_switch_512d:
-; Test which voice is currently selected.
+; Call the switch routine for every channel EXCEPT the currently selected one:
+; each EQIW skips its CALL when the channel matches.
     EQIW        (V_OFFSET(currently_selected_solo_midi_channel_8025)),0   ; Skip if ((V.wa)=byte)
     CALL        midi_solo_mode_voice_switch_0_5146
 
@@ -14485,7 +14488,7 @@ MAYBE_upd933_reset_6c00:
 
 ; Reset all envelopes.
 ; MSB = 07Fh = Direction Up, Max Rate.
-; LSB = 80h = Maximum Level.
+; LSB = 80h = Sustain flag set, level 0.
     MVIW        (V_OFFSET(upd933_pending_data_80e7 + 1)),7Fh
     MVIW        (V_OFFSET(upd933_pending_data_80e7 + 2)),80h
 
@@ -14853,11 +14856,11 @@ called_during_irq_6dab:
 ; =============================================================================
 upd933_check_irq_dca_6dc3:
 ; Read the IRQ data from the UPD933.
-; Check whether bit 1 is set, corresponding to an IRQ from the DCA.
+; Check whether bit 0 is set, corresponding to an IRQ from the DCA.
     LXI         HL,upd933_c000
     CALL        upd933_read_byte_to_a_from_hl_00f8
     EI
-; Skip if carry set after rotate left.
+; Shift right; skip the jump if bit 0 (DCA IRQ) was set.
     SLRC        A
     JRE         upd933_check_irq_dcw_6e86
 
@@ -16363,7 +16366,8 @@ LAB_74d1:
 _pop_hl_and_exit_7504:
     JR          _pop_hl_and_exit_7511
 
-; This seems to be reached when ring-mod enabled.
+; Reached when the partner voice's pitch-modulation enable bit (10h) goes from 1
+; to 0: clear the uPD933 pitch-modulator register B8h + (voice / 2).
     LXI         HL,UNKNOWN_upd933_data_7527
     LDAW        (V_OFFSET(MAYBE_voice_number_80d3))
     ANI         A,111b
@@ -16405,16 +16409,16 @@ UNKNOWN_master_tune_called_per_voice_752a:
     PUSH        HL
     DW 00AFh   ;    LDAX        (HL+00h)
 
-; Test if this is an event or odd numbered voice?
+; Even voices jump; odd voices skip the jump and fall through.
     ONI         A,1
-    JR          _odd_numbered_voice_7536
+    JR          _even_numbered_voice_7536
 
-; Voice is even?
+; Odd voice.
     LBCD        (upd933_data_master_tune_80ca)
     DMOV        EA,BC
     JR          LAB_7540
 
-_odd_numbered_voice_7536:
+_even_numbered_voice_7536:
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
     LBCD        (upd933_data_master_tune_80ca)
     DMOV        EA,BC
@@ -17283,7 +17287,7 @@ _voice_loop_7943:
     OFFI        A,1
     JR          _enable_interrupts_and_move_to_next_voice_795c
 
-; Tone mix inactive.
+; Even voice: if line-paired, also update the partner voice.
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
     ONI         A,VOICE_INFO_8640_15_LINE_PAIRED
     JR          _enable_interrupts_and_move_to_next_voice_795c
@@ -17377,8 +17381,8 @@ _move_to_next_voice_799d:
     RET
 
 ; =============================================================================
-; B: Flag bitmask to disable?
-; C: Flag bitmask to enable?
+; B: AND mask: bits to keep (zero bits are cleared).
+; C: OR mask: bits to set.
 ; HL: 0x8640[voice]
 ; =============================================================================
 UNKNOWN_voice_info_vibrato_79af:
@@ -17393,8 +17397,8 @@ UNKNOWN_voice_info_vibrato_79af:
     RET
 
 ; =============================================================================
-; B: Flag bitmask to clear.
-; C: Flag bitmask to set.
+; B: AND mask: bits to keep (zero bits are cleared).
+; C: OR mask: bits to set.
 ; HL: Pointer to voice info.
 ; =============================================================================
 UNKNOWN_voice_portamento_79be:
@@ -17719,7 +17723,7 @@ LAB_7b3b:
     JR          LAB_7b36
 
 LAB_7b41:
-; Mask INT1.
+; Unmask (enable) INT1.
     ANI         MKL,~MKL_MK1
     MVI         B,0
     CALL        voice_resets_8600_array_6d0e
