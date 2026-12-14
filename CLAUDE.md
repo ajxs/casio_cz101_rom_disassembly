@@ -131,7 +131,7 @@ table.
 The same reasoning run backwards is positive evidence of dead code: if an address carries no label,
 nothing can branch to it, so a block reachable only by fall-through from a preceding `RET` is
 unreachable — e.g. the `; Unreachable code?` block at `0x4A55`, immediately after
-`note_off_UNKNOWN_4a4a`.
+`note_off_release_voice_4a4a`.
 
 ## Testing changes against real hardware behavior
 
@@ -270,6 +270,9 @@ Single file, organized top-to-bottom as:
     terms above diverge from it).
 - All routines pertaining to voices share the single prefix `voice_`, whether they affect one voice
   or several: e.g. `voice_set_vibrato_flag_7978`, never `voices_set_vibrato_flag_7978`.
+  This applies to routines whose main subject is voices (the voice table, voice flags). Routines
+  in an existing family keep that family's prefix even when they act on a voice, e.g.
+  `note_on_trigger_voice_4a6e`, `note_off_release_voice_4a4a`.
 - Section banners use the `; ====...====` rule (80 `=` chars) above/below a heading comment.
 - `@TODO:`, `@NOTE:`, `@UNSURE:` prefixes mark open questions/uncertain reasoning inline; `@COMPLETE`
   marks a routine considered fully understood. Grep for these to find open reverse-engineering work.
@@ -299,7 +302,7 @@ Note off and note on both fall into the shared `midi_process_note_on_off_3172`, 
 Within `midi_process_cc_31a6`, controller numbers `>= 7Ah` (122) branch to
 `midi_process_mode_change_31c6`; everything below is compared against the individual controllers.
 Confirmed by injection: CC#65 reaches only `midi_process_cc_portamento_on_off_323f`, CC#1 reaches
-only `midi_process_cc_vibrato_on_off_UNKNOWN_3267`, CC#7 reaches only
+only `midi_process_cc_vibrato_on_off_3267`, CC#7 reaches only
 `midi_process_cc_UNKNOWN_32b4`, and a mode message (CC#123) reaches `31c6` while an ordinary CC
 does not.
 
