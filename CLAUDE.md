@@ -412,8 +412,8 @@ sweeping accumulator, the same shape as the DX7/DX9 firmware:
 
 | Field | Role |
 | --- | --- |
-| `+1E/+1F` | pitch the glide started from (`_1E_PREV_FREQ_WORD`) |
-| `+20/+21` | pitch it is heading to (`_20_TARGET_FREQ_WORD`) |
+| `+1E/+1F` | pitch the glide started from (`VOICE_INFO_8640_1E_PITCH_WORD_PREV`) |
+| `+20/+21` | pitch it is heading to (`VOICE_INFO_8640_20_PITCH_WORD_TARGET`) |
 | `+0E/+0F/+10` | 24-bit accumulator sweeping between them |
 
 Confirmed with a control: holding two notes in Solo mode with portamento **on**, `+1Eh` stayed at
@@ -423,7 +423,7 @@ set throughout. With portamento **off** the two words never diverged in 70 sampl
 both hold the current note's value, which is why they looked like duplicates at first. Both are
 half the value of `+11h/+12h` for the same note: they are pitch in 8.8 **semitones**, not frequency
 (high byte = μPD933 note number = MIDI note − 7, per `4aba`; doubled into the 7.9 word at `LAB_70ae`).
-The `_FREQ_WORD` constant names predate this and are misleading.
+The constants were renamed from `_FREQ_WORD_*` to `_PITCH_WORD_*` (and `_11_FREQUENCY` to `_11_UPD933_PITCH`) to match.
 
 `@UNSURE:` exactly how the accumulator feeds the μPD933 has not been traced.
 

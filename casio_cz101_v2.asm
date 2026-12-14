@@ -41,7 +41,7 @@ write_button_currently_pressed_8021:                            EQU 8021h
 ; Set to 0 if cartridge is inserted, 1 if not.
 cartridge_disconnected_8022:                                    EQU 8022h
 ignore_sending_vibrato_enable_cc_8023:                          EQU 8023h
-ui_flag_set_when_editing_8024:                                  EQU 8024h
+patch_update_voices_live_flag_8024:                             EQU 8024h
 currently_selected_solo_midi_channel_8025:                      EQU 8025h
 patch_index_8026:                                               EQU 8026h
 UNKNOWN_patch_index_8027:                                       EQU 8027h
@@ -187,6 +187,9 @@ unknown_pointer_80e3:                                           EQU 80e3h
 UNKNOWN_flags_80e5:                                             EQU 80e5h
 data_80e6:                                                      EQU 80e6h
 upd933_pending_data_80e7:                                       EQU 80e7h
+; Dual use: bit 0 is the INTAD handshake during boot pitch-bend calibration;
+; at note-on, bit 4 (written as 00h/10h by 6ece/6ed0) means "no portamento
+; for this note".
 intein_intad_pending_flag_80ea:                                 EQU 80eah
 pitch_bend_value_initial_80eb:                                  EQU 80EBh
 pitch_bend_input_threshold_upper_80ec:                          EQU 80ECh
@@ -460,10 +463,8 @@ PATCH_DCO2_ENV_STEP_END:                        EQU 6Fh
 PATCH_DCO2_ENV_STEP_1_RATE:                     EQU 70h
 
 ; Channel flags array at 0x802D.
-CHANNEL_FLAGS_TONE_MIX:                         EQU 1 << 0
 CHANNEL_FLAGS_VIBRATO:                          EQU 1 << 4
 CHANNEL_FLAGS_PORTA:                            EQU 1 << 5
-CHANNEL_FLAGS_MODIFIED_MAYBE:                   EQU 1 << 7
 
 ; Channel info array 0x8100.
 CHANNEL_INFO_FLAGS:                             EQU 0
@@ -504,7 +505,7 @@ VOICE_INFO_8640_1_PTR_TO_LINE_PAIR_VOICE:       EQU 01h
 ; Mapping: 0->2, 1->6, 2->0, 3->4, 4->6, 5->2, 6->4, 7->0
 ; (Always maps to an even number voice).
 VOICE_INFO_8640_3_PTR_TO_TONE_MIX_VOICE:        EQU 03h
-VOICE_INFO_8640_5_PTR_TO_PATCH_BFR_EDIT:        EQU 05h
+VOICE_INFO_8640_5_PTR_TO_PATCH:        EQU 05h
 VOICE_INFO_8640_7_PTR_TO_8600:                  EQU 07h
 VOICE_INFO_8640_8_WORD:                         EQU 08h
 VOICE_INFO_8640_NOTE_UNKNOWN:                   EQU 09h
@@ -522,13 +523,15 @@ VOICE_INFO_8640_D_NOTE_INCOMING:                EQU 0dh
 VOICE_INFO_8640_E_ACCUMULATOR_LSB:              EQU 0eh
 VOICE_INFO_8640_F_ACCUMULATOR_MSB:              EQU 0fh
 VOICE_INFO_8640_10_ACC_HIGH:                    EQU 010h
-VOICE_INFO_8640_11_FREQUENCY:                   EQU 011h
+VOICE_INFO_8640_11_UPD933_PITCH:                   EQU 011h
 
 ; Flags?
 VOICE_INFO_8640_13_FLAGS_UNKNOWN:               EQU 013h
 
 VOICE_INFO_8640_13_80:                          EQU 1 << 7
 VOICE_INFO_8640_13_40:                          EQU 1 << 6
+; Set alongside _13_40 in voice_set_flags_if_solo_tone_mix_UNKNOWN_73c7,
+; but never read.
 VOICE_INFO_8640_13_10:                          EQU 1 << 4
 VOICE_INFO_8640_13_8:                           EQU 1 << 3
 VOICE_INFO_8640_13_4:                           EQU 1 << 2
@@ -547,8 +550,9 @@ VOICE_INFO_8640_15_VOICE_FLAGS:               EQU 015h
 
 VOICE_INFO_8640_15_LINE_PAIRED:                 EQU 1 << 7
 VOICE_INFO_8640_15_USES_LINE_2_PARAMS:          EQU 1 << 6
-; This bit seems to be set when vibrato disabled.
-VOICE_INFO_8640_15_20:                          EQU 1 << 5
+; Set when the voice's pitch must be re-sent to the uPD933 (set at vibrato and
+; portamento changes, consumed by the per-tick pitch update).
+VOICE_INFO_8640_15_PITCH_RESEND_PENDING:                          EQU 1 << 5
 VOICE_INFO_8640_15_PORTA_DESCENDING:            EQU 1 << 4
 VOICE_INFO_8640_15_8:                           EQU 1 << 3
 VOICE_INFO_8640_15_4:                           EQU 1 << 2
@@ -558,14 +562,17 @@ VOICE_INFO_8640_15_1:                           EQU 1
 ; Flags?
 VOICE_INFO_8640_16:                             EQU 016h
 
-; These are set in the uPD933 IRQ handlers to indicate an envelope step
-; is finished?
-VOICE_INFO_8640_16_DCO_ENV_STEP_FINISHED_MAYBE: EQU 40h
-VOICE_INFO_8640_16_DCW_ENV_STEP_FINISHED_MAYBE: EQU 20h
-VOICE_INFO_8640_16_DCA_ENV_STEP_FINISHED_MAYBE: EQU 10h
-VOICE_INFO_8640_16_4:                           EQU 4h
-VOICE_INFO_8640_16_2:                           EQU 2
-VOICE_INFO_8640_16_1:                           EQU 1
+; Bits 1/2/4 (DCx_SUSTAIN_PENDING): the DCA/DCW/DCO envelope is on its sustain
+; step, waiting for the uPD933 arrival IRQ.
+; Bits 10h/20h/40h (DCx_ENV_SUSTAINED): set by that IRQ; the envelope is holding
+; at the sustain step. On note-off, a sustained envelope continues from the step
+; after sustain; one not yet sustained jumps to the end step.
+VOICE_INFO_8640_16_DCO_ENV_SUSTAINED: EQU 40h
+VOICE_INFO_8640_16_DCW_ENV_SUSTAINED: EQU 20h
+VOICE_INFO_8640_16_DCA_ENV_SUSTAINED: EQU 10h
+VOICE_INFO_8640_16_DCO_SUSTAIN_PENDING:                           EQU 4h
+VOICE_INFO_8640_16_DCW_SUSTAIN_PENDING:                           EQU 2
+VOICE_INFO_8640_16_DCA_SUSTAIN_PENDING:                           EQU 1
 
 VOICE_INFO_8640_17_DCA_ENV_CURRENT_STEP_MAYBE:  EQU 017h
 VOICE_INFO_8640_18_DCW_ENV_CURRENT_STEP_MAYBE:  EQU 018h
@@ -573,8 +580,8 @@ VOICE_INFO_8640_18_DCW_ENV_CURRENT_STEP_MAYBE:  EQU 018h
 VOICE_INFO_8640_19_DCO_ENV_CURRENT_STEP_MAYBE:  EQU 019h
 VOICE_INFO_8640_1A_WORD_UNKNOWN:                EQU 01ah
 
-VOICE_INFO_8640_1E_FREQ_WORD_PREV:              EQU 01eh
-VOICE_INFO_8640_20_FREQ_WORD_TARGET:            EQU 020h
+VOICE_INFO_8640_1E_PITCH_WORD_PREV:              EQU 01eh
+VOICE_INFO_8640_20_PITCH_WORD_TARGET:            EQU 020h
 VOICE_INFO_8640_22_ACC_INCREMENT_FRACTION:      EQU 022h
 VOICE_INFO_8640_23_ACC_INCREMENT_WORD:          EQU 023h
 VOICE_INFO_8640_25:                             EQU 025h
@@ -1636,13 +1643,13 @@ input_value_up_down_2025:
     DW          input_up_down_env_24ce
     DW          input_up_down_dcw1_key_follow_24e8
     DW          input_up_down_env_24ce
-    DW          input_up_down_dca1_env_24e2         ; 0x4
+    DW          input_up_down_dca1_key_follow_24e2         ; 0x4
     DW          input_up_down_env_24ce
     DW          input_up_down_waveform_2512
     DW          input_up_down_env_24ce
     DW          input_up_down_dcw2_key_follow_24eb  ; 0x8
     DW          input_up_down_env_24ce
-    DW          input_up_down_dca2_env_24e5
+    DW          input_up_down_dca2_key_follow_24e5
     DW          input_up_down_env_24ce
     DW          input_up_down_vibrato_255d          ; 0xC
     DW          input_up_down_octave_2548
@@ -2527,11 +2534,11 @@ input_up_down_held_env_24d0:
     RET
 
 ; =============================================================================
-input_up_down_dca1_env_24e2:
+input_up_down_dca1_key_follow_24e2:
     LXI         HL,UNKNOWN_dca_key_follow_2681
 
 ; =============================================================================
-input_up_down_dca2_env_24e5:
+input_up_down_dca2_key_follow_24e5:
     LXI         HL,UNKNOWN_dca2_key_follow_2685
 
 ; =============================================================================
@@ -2727,7 +2734,7 @@ debug_mode_entry_25a2:
 ; Debug header not present.
 ; Test if cartridge inserted.
     MVI         A,PATCH_FLAGS_CARTRIDGE
-    CALL        patch_test_save_memory_selected_429a
+    CALL        MAYBE_patch_index_is_available_429a
     JRE         _cartridge_not_inserted_25e3
 
 ; Cartridge is inserted.
@@ -3678,7 +3685,7 @@ _is_value_15_29ff:
 
 _adjust_midi_channel_value_2a02:
     CALL        patch_UNKNOWN_29e0
-    CALL        midi_solo_mode_voice_switch_512d
+    CALL        solo_load_unselected_channels_512d
     LDAW        (V_OFFSET(midi_channel_basic_8000))
     CALL        ui_increment_decrement_max_15_2c71
     STAW        (V_OFFSET(midi_channel_basic_8000))
@@ -4641,7 +4648,7 @@ _value_at_maximum_2dc3:
     JR          _exit_2dc9
 
 _env_is_dco_2dc6:
-    CALL        ui_env_convert_dco_rate_to_0_99_range_2df0
+    CALL        ui_env_convert_dco_rate_dcw_level_to_0_99_range_2df0
 
 _exit_2dc9:
     POP         EA
@@ -4661,7 +4668,7 @@ _not_dca_2dd4:
     BIT         UI_FLAGS_ENV_DCW_BIT,(V_OFFSET(ui_flags_8038))
     JR          _dco_2ddb
 
-    CALL        ui_env_convert_dco_rate_to_0_99_range_2df0
+    CALL        ui_env_convert_dco_rate_dcw_level_to_0_99_range_2df0
     JR          _exit_2ddf
 
 _dco_2ddb:
@@ -4691,7 +4698,7 @@ MAYBE_ui_env_convert_dcw_level_to_serialisable_value_2de0:
     JR          _exit_2e06
 
 ; =============================================================================
-ui_env_convert_dco_rate_to_0_99_range_2df0:
+ui_env_convert_dco_rate_dcw_level_to_0_99_range_2df0:
     PUSH        BC
     PUSH        EA
 
@@ -4940,7 +4947,7 @@ _midi_rx_buffer_overflow_3000:
     CALL        clear_memory_block_4144
     CALL        patch_UNKNOWN_29e0
     OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
-    CALL        midi_solo_mode_voice_switch_512d
+    CALL        solo_load_unselected_channels_512d
     CALL        FUN_7354
     CALL        prints_midi_data_full_5720
 
@@ -5447,7 +5454,7 @@ midi_process_mode_change_local_31ef:
     MVIW        (V_OFFSET(local_mode_keyboard_disabled_8016)),1
     CALL        patch_UNKNOWN_29e0
     OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
-    CALL        midi_solo_mode_voice_switch_512d
+    CALL        solo_load_unselected_channels_512d
     CALL        FUN_7354
     RET
 
@@ -5489,6 +5496,14 @@ _solo_mode_disabled_321e:
     RET
 
 ; =============================================================================
+; @NOTE: Firmware bug, verified in MAME. Unlike the Mono On path, this never
+; loads HL before calling midi_process_mode_change_poly_unknown_UNKNOWN_510c,
+; and UNKNOWN_patch_load_41d8 preserves HL. initialise_channel_info_5094 then
+; runs with HL still at 805Eh (left by the MIDI byte-store code) and treats
+; the MIDI receive/SysEx state at 805E-8068 as a channel info struct,
+; overwriting it (midi_sysex_function_2_8063 becomes FFh).
+; Reproduce: Solo on, send B0 7F 00, break at 5094: HL = 805E.
+; =============================================================================
 midi_process_mode_change_poly_on_322d:
 ; Exit if synth not in solo mode.
     ONIW        (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_SOLO_MODE
@@ -5502,6 +5517,7 @@ midi_process_mode_change_poly_on_322d:
     ANIW        (V_OFFSET(UNKNOWN_flags_8031)),~FLAGS_8031_SOLO_MODE
     MVIW        (V_OFFSET(midi_solo_max_voice_index_8035)),3
 
+; @NOTE: HL is not set here: see the bug note above this routine.
     CALL        midi_process_mode_change_poly_unknown_UNKNOWN_510c
     RET
 
@@ -5538,7 +5554,7 @@ _store_voice_flags_3257:
     CALL        resets_channel_flags_UNKNOWN_50a1
     LDAW        (V_OFFSET(midi_incoming_solo_voice_index_8034))
     NEAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))
-    JMP         input_solo_4e17
+    JMP         porta_apply_selected_channel_4e17
     CALL        UNKNOWN_midi_portamento_519b
     RET
 
@@ -5564,7 +5580,7 @@ midi_process_cc_vibrato_on_off_UNKNOWN_3267:
 
 _incoming_vibrato_on_voice_not_selected_3279:
     CALL        channel_get_ptr_to_info_table_for_incoming_midi_voice_47b6
-    CALL        vibrato_on_51ae
+    CALL        solo_channel_set_vibrato_from_patch_51ae
     RET
 
 _incoming_vibrato_off_3280:
@@ -6230,7 +6246,7 @@ LAB_3568:
     POP         EA
     LXI         HL,patch_buffer_edit_8300
     DEQ         EA,HL
-    JMP         LAB_35d3
+    JMP         _rx_patch_reload_if_in_use_35d3
 
     LDAX        (HL)
     PUSH        V
@@ -6276,7 +6292,7 @@ _rx_channel_byte_already_received_35b9:
     CALL        midi_clear_last_message_and_send_3078
     RET
 
-LAB_35d3:
+_rx_patch_reload_if_in_use_35d3:
     OFFIW       (V_OFFSET(UNKNOWN_flags_8031)),FLAGS_8031_TONE_MIX
     JMP         LAB_360a
     LDAW        (V_OFFSET(sysex_patch_index_UNKNOWN_8069))
@@ -8918,7 +8934,8 @@ MAYBE_voice_clears_data_in_voice_info_41b3:
     POP         HL
     RET
 
-; Unreachable?
+; Unreachable: unlabelled, so nothing can branch here; reachable only by
+; fall-through from the RET above.
     MVI         C,2h
 
 ; =============================================================================
@@ -9120,7 +9137,7 @@ _check_next_voice_4295:
 ; A: Patch index with flags?
 ; Skips on return if successful?
 ; =============================================================================
-patch_test_save_memory_selected_429a:
+MAYBE_patch_index_is_available_429a:
 ; Test if patch bit 7 set...
     OFFI        A,PATCH_FLAGS_MODIFIED                    ; Skip if A & 80h == 0.
     RETS
@@ -9139,7 +9156,7 @@ patch_test_save_memory_selected_429a:
 
 ; =============================================================================
 patch_load_validate_flags_UNKNOWN_42a4:
-    CALL        patch_test_save_memory_selected_429a
+    CALL        MAYBE_patch_index_is_available_429a
     JR          LAB_42a9
 
     RET
@@ -10437,7 +10454,7 @@ note_off_basic_mode_4849:
 ; Find voice with note. Skip if found.
     CALL        note_off_basic_mode_find_voice_with_note_49ce
     RET
-F
+_note_off_basic_mode_voice_found_484d:
     CALL        note_off_UNKNOWN_4959
 ; Falls-through below.
 
@@ -11101,7 +11118,8 @@ note_off_UNKNOWN_4a4a:
     RET
 
 ; =============================================================================
-; Unreachable code?
+; Unreachable: unlabelled, so nothing can branch here; reachable only by
+; fall-through from the RET above.
 ; =============================================================================
     PUSH        HL
     PUSH        DE
@@ -11112,7 +11130,8 @@ note_off_UNKNOWN_4a4a:
     RET
 
 ; =============================================================================
-; Unreachable code?
+; Unreachable: unlabelled, so nothing can branch here; reachable only by
+; fall-through from the RET above.
 ; =============================================================================
     LDAX        (HL+1)
     MOV         D,A
@@ -12037,7 +12056,7 @@ patch_get_lfo_depth_from_patch_buffer_in_h_4e10:
     RET
 
 ; =============================================================================
-input_solo_4e17:
+porta_apply_selected_channel_4e17:
     CALL        channel_get_selected_solo_midi_channel_flags_4d7e
     LDAX        (BC)
     PUSH        V
@@ -12247,7 +12266,7 @@ patch_save_4ec2:
 
 ; Test the save flags/destination.
 ; Skips on return if valid.
-    CALL        patch_test_save_memory_selected_429a
+    CALL        MAYBE_patch_index_is_available_429a
     JMP         print_string_write_select_memory_52e6
 
 ; Save flags valid.
@@ -12379,7 +12398,7 @@ input_memory_select_cartridge_4f46:
     LDAW        (V_OFFSET(patch_index_8026))
     ANI         A,00001111b
     ORA         A,B
-    CALL        patch_test_save_memory_selected_429a    ; Skips on return in some cases.
+    CALL        MAYBE_patch_index_is_available_429a    ; Skips on return in some cases.
     RET
     JMP         patch_load_send_prog_change_4e8d
 
@@ -12402,7 +12421,7 @@ _write_button_active_4f68:
     JRE         pop_va_and_return_4ef3
 
     POP         V
-    CALL        patch_test_save_memory_selected_429a
+    CALL        MAYBE_patch_index_is_available_429a
     JRE         _exit_4ef2
 
     STAW        (V_OFFSET(MAYBE_patch_index_save_8028))
@@ -12419,7 +12438,7 @@ _tone_mix_active_4f89:
     LDAW        (V_OFFSET(patch_index_tone_mix_8007))
     ANI         A,00001111b
     ORA         A,B
-    CALL        patch_test_save_memory_selected_429a
+    CALL        MAYBE_patch_index_is_available_429a
     RET
     JRE         patch_send_midi_prog_change_and_load_4f2a
 
@@ -12471,7 +12490,7 @@ _write_button_active_4faf:
 
 ; Protect switch DISABLED.
     POP         V
-    CALL        patch_test_save_memory_selected_429a
+    CALL        MAYBE_patch_index_is_available_429a
     JMP         print_string_write_select_memory_52e6
 
     STAW        (V_OFFSET(MAYBE_patch_index_save_8028))
@@ -12861,7 +12880,7 @@ midi_process_mode_change_poly_unknown_UNKNOWN_510c:
 ; Solo Mode now enabled.
     MVIW        (V_OFFSET(currently_selected_solo_midi_channel_8025)),0
     CALL        led_1_tone_mix_off_solo_on_4cdf
-    CALL        midi_solo_mode_voice_switch_512d
+    CALL        solo_load_unselected_channels_512d
 
 ; If already on the MIDI screen, reset the screen and cursor.
     NEIW        (V_OFFSET(ui_current_screen_8052)),UI_SCREEN_MIDI
@@ -12872,7 +12891,7 @@ midi_process_mode_change_poly_unknown_UNKNOWN_510c:
     RET
 
 ; =============================================================================
-midi_solo_mode_voice_switch_512d:
+solo_load_unselected_channels_512d:
 ; Call the switch routine for every channel EXCEPT the currently selected one:
 ; each EQIW skips its CALL when the channel matches.
     EQIW        (V_OFFSET(currently_selected_solo_midi_channel_8025)),0   ; Skip if ((V.wa)=byte)
@@ -12930,7 +12949,7 @@ UNKNOWN_midi_solo_voice_516e:
     CALL        initialise_channel_info_5094
     CALL        solo_voice_load_UNKNOWN_517e
     CALL        UNKNOWN_midi_portamento_519b
-    CALL        vibrato_on_51ae
+    CALL        solo_channel_set_vibrato_from_patch_51ae
     RET
 
 ; =============================================================================
@@ -12972,7 +12991,7 @@ _porta_active_51a9:
     RET
 
 ; =============================================================================
-vibrato_on_51ae:
+solo_channel_set_vibrato_from_patch_51ae:
     PUSH        HL
     CALL        channel_get_flags_ptr_from_info_ptr_4d63
     PUSH        BC
@@ -12987,7 +13006,7 @@ vibrato_on_51ae:
     POP         DE
     POP         BC
     LDAX        (BC)
-    ORI         A,010h
+    ORI         A,CHANNEL_FLAGS_VIBRATO
     STAX        (BC)
     CALL        FUN_7971
     POP         HL
@@ -12997,7 +13016,7 @@ LAB_51cc:
     POP         DE
     POP         BC
     LDAX        (BC)
-    ANI         A,0EFh
+    ANI         A,(~CHANNEL_FLAGS_VIBRATO & 0FFh)
     STAX        (BC)
     CALL        voice_vibrato_on_off_UNKNOWN_0_7976
     POP         HL
@@ -13034,7 +13053,7 @@ midi_process_mode_change_poly_now_enabled_51ea:
     MVIW        (V_OFFSET(currently_selected_solo_midi_channel_8025)),0
 
     CALL        patch_UNKNOWN_4eaa
-    CALL        input_solo_4e17
+    CALL        porta_apply_selected_channel_4e17
     CALL        channel_get_current_solo_midi_channel_flags_and_UNKNOWN_4d9e
 
     NEIW        (V_OFFSET(ui_current_screen_8052)),UI_SCREEN_MIDI_SOLO_MODE
@@ -13079,7 +13098,7 @@ called_when_selected_solo_voice_updated_521a:
     CALL        patch_load_update_indexes_4eb7
     CALL        led_3_all_off_4d09
     CALL        channel_get_current_solo_midi_channel_flags_and_UNKNOWN_4d9e
-    CALL        input_solo_4e17
+    CALL        porta_apply_selected_channel_4e17
     RET
 
 ; =============================================================================
@@ -13153,7 +13172,7 @@ patch_tone_mix_UNKNOWN_5276:
     MVIW        (V_OFFSET(currently_selected_solo_midi_channel_8025)),0
     CALL        patch_UNKNOWN_4eaa
     CALL        channel_get_current_solo_midi_channel_flags_and_UNKNOWN_4d9e
-    CALL        input_solo_4e17
+    CALL        porta_apply_selected_channel_4e17
     LDAW        (V_OFFSET(patch_index_tone_mix_8007))
     CALL        patch_load_validate_flags_UNKNOWN_42a4
     STAW        (V_OFFSET(patch_index_tone_mix_8007))
@@ -13238,7 +13257,7 @@ UNKNOWN_called_when_patch_value_modified_0_52eb:
 ; =============================================================================
 UNKNOWN_called_when_patch_value_modified_1_52ed:
     MVI         A,1
-    STAW        (V_OFFSET(ui_flag_set_when_editing_8024))
+    STAW        (V_OFFSET(patch_update_voices_live_flag_8024))
     CALL        patch_copy_from_edit_to_compare_531c
 
 ; Update patch flags.
@@ -13253,7 +13272,7 @@ UNKNOWN_called_when_patch_value_modified_1_52ed:
     CALL        led_4_set_line_select_leds_from_pflags_4d4a
     CALL        led_4_set_ring_noise_leds_based_on_waveform_4d26
 
-    EQIW        (V_OFFSET(ui_flag_set_when_editing_8024)),0
+    EQIW        (V_OFFSET(patch_update_voices_live_flag_8024)),0
     JR          LAB_5318
 
 ; Flag is 0:
@@ -13266,7 +13285,7 @@ UNKNOWN_called_when_patch_value_modified_1_52ed:
 
 _exit_5311:
     CALL        reset_solo_mode_selected_voice_modified_UNKNOWN_5231
-    MVIW        (V_OFFSET(ui_flag_set_when_editing_8024)),0
+    MVIW        (V_OFFSET(patch_update_voices_live_flag_8024)),0
     RET
 
 LAB_5318:
@@ -14609,7 +14628,7 @@ _reset_voice_loop_6c9b:
     STEAX       (HL+VOICE_INFO_8640_3_PTR_TO_TONE_MIX_VOICE)
 
     LXI         EA,patch_buffer_edit_8300
-    STEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH_BFR_EDIT)
+    STEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
 
     LXI         EA,unknown_voice_data_8600
     STEAX       (HL+VOICE_INFO_8640_7_PTR_TO_8600)
@@ -14627,7 +14646,7 @@ _reset_voice_loop_6c9b:
 
     LXI         EA,0
     STEAX       (HL+VOICE_INFO_8640_F_ACCUMULATOR_MSB)
-    STEAX       (HL+VOICE_INFO_8640_11_FREQUENCY)
+    STEAX       (HL+VOICE_INFO_8640_11_UPD933_PITCH)
     STEAX       (HL+VOICE_INFO_8640_1A_WORD_UNKNOWN)
 
     MVI         A,0
@@ -14878,7 +14897,7 @@ upd933_check_irq_dca_6dc3:
 
 ; This seems to use 0x8640[voice]+15 to decide whether to load
 ; the DCA1 or DCA2 envelope step end value.
-    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH_BFR_EDIT)
+    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
     MVI         B,PATCH_DCA1_ENV_STEP_END
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
@@ -14983,10 +15002,10 @@ LAB_6e66:
 ; =============================================================================
 irq_dca_update_env_step_maybe_6e73:
     LDAX        (HL+VOICE_INFO_8640_16)
-    ONI         A,VOICE_INFO_8640_16_1
+    ONI         A,VOICE_INFO_8640_16_DCA_SUSTAIN_PENDING
     JR          _increment_current_env_step_6e7d
 
-    ORI         A,VOICE_INFO_8640_16_DCA_ENV_STEP_FINISHED_MAYBE
+    ORI         A,VOICE_INFO_8640_16_DCA_ENV_SUSTAINED
     STAX        (HL+VOICE_INFO_8640_16)
     JR          LAB_6e82
 
@@ -15012,10 +15031,10 @@ upd933_check_irq_dcw_6e86:
     RET
 
     LDAX        (HL+VOICE_INFO_8640_16)
-    ONI         A,VOICE_INFO_8640_16_2
+    ONI         A,VOICE_INFO_8640_16_DCW_SUSTAIN_PENDING
     JR          _increment_current_env_step_6e9d
 
-    ORI         A,VOICE_INFO_8640_16_DCW_ENV_STEP_FINISHED_MAYBE
+    ORI         A,VOICE_INFO_8640_16_DCW_ENV_SUSTAINED
     STAX        (HL+VOICE_INFO_8640_16)
     JR          LAB_6ea2
 
@@ -15038,10 +15057,10 @@ upd933_check_irq_dco_UNKNOWN_6ea6:
     RET
 
     LDAX        (HL+VOICE_INFO_8640_16)
-    ONI         A,VOICE_INFO_8640_16_4
+    ONI         A,VOICE_INFO_8640_16_DCO_SUSTAIN_PENDING
     JR          _increment_envelope_step_6ebc
 
-    ORI         A,VOICE_INFO_8640_16_DCO_ENV_STEP_FINISHED_MAYBE
+    ORI         A,VOICE_INFO_8640_16_DCO_ENV_SUSTAINED
     STAX        (HL+VOICE_INFO_8640_16)
     JR          LAB_6ec1
 
@@ -15160,7 +15179,7 @@ LAB_6f31:
     STAX        (HL+VOICE_INFO_8640_13_FLAGS_UNKNOWN)
     LDAW        (V_OFFSET(data_80D6))
     STAX        (HL+VOICE_INFO_8640_NOTE_UNKNOWN)
-    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH_BFR_EDIT)
+    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
     MVI         B,014h
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
     OFFI        A,VOICE_INFO_8640_15_USES_LINE_2_PARAMS
@@ -15358,6 +15377,9 @@ voice_reset_envelope_flags_UNKNOWN_705d:
 ; =============================================================================
 voice_frequency_UNKNOWN_7068:
     LDAX        (HL+VOICE_INFO_8640_13_FLAGS_UNKNOWN)
+; @NOTE: No code sets VOICE_INFO_8640_13_80 (only this routine and
+; upd933_UNKNOWN_6f22 clear it),
+; so this jump is always taken and the flag-clearing block below never runs.
     ONI         A,VOICE_INFO_8640_13_80
     JR          LAB_7077
 
@@ -15374,7 +15396,7 @@ LAB_7077:
     LDAX        (HL+VOICE_INFO_8640_14_FLAGS_UNKNOWN)
     MOV         B,A
 
-    LDEAX       (HL+VOICE_INFO_8640_1E_FREQ_WORD_PREV)
+    LDEAX       (HL+VOICE_INFO_8640_1E_PITCH_WORD_PREV)
     ONI         B,08h
     JR          LAB_7092
 
@@ -15419,7 +15441,7 @@ LAB_70ae:
 
     DMOV        DE,EA
     CALL        add_de_to_ea_clamp_at_ffff_0245
-    STEAX       (HL+VOICE_INFO_8640_11_FREQUENCY)
+    STEAX       (HL+VOICE_INFO_8640_11_UPD933_PITCH)
 
 ; Reset envelope steps?
     MVI         A,0
@@ -15534,7 +15556,7 @@ LAB_7133:
     JR          LAB_7150
 
     CALL        add_de_to_ea_clamp_at_ffff_0245
-    STEAX       (HL+VOICE_INFO_8640_1E_FREQ_WORD_PREV)
+    STEAX       (HL+VOICE_INFO_8640_1E_PITCH_WORD_PREV)
     LDAX        (HL+0dh)
     MOV         EAH,A
     MVI         A,0
@@ -15544,14 +15566,14 @@ LAB_7133:
 
 LAB_7150:
     CALL        subtract_de_from_ea_clamp_at_0_024b
-    STEAX       (HL+VOICE_INFO_8640_1E_FREQ_WORD_PREV)
+    STEAX       (HL+VOICE_INFO_8640_1E_PITCH_WORD_PREV)
     LDAX        (HL+0dh)
     MOV         EAH,A
     MVI         A,0
     MOV         EAL,A
     CALL        subtract_de_from_ea_clamp_at_0_024b
 LAB_715f:
-    STEAX       (HL+VOICE_INFO_8640_20_FREQ_WORD_TARGET)
+    STEAX       (HL+VOICE_INFO_8640_20_PITCH_WORD_TARGET)
     PUSH        HL
     LDAX        (HL+15h)
     OFFI        A,40h
@@ -15682,9 +15704,9 @@ upd933_clear_voice_phase_accumulator_71c9:
 ; =============================================================================
 upd933_write_voice_frequency_71d1:
     MVI         C,UPD933_PITCH
-    LDAX        (HL+VOICE_INFO_8640_11_FREQUENCY)
+    LDAX        (HL+VOICE_INFO_8640_11_UPD933_PITCH)
     MOV         EAH,A
-    LDAX        (HL+VOICE_INFO_8640_11_FREQUENCY + 1)
+    LDAX        (HL+VOICE_INFO_8640_11_UPD933_PITCH + 1)
     MOV         EAL,A
     JMP         upd933_write_data_in_ea_to_reg_in_c_at_voice_idx_in_hl_733f
 
@@ -15694,10 +15716,10 @@ upd933_write_voice_frequency_71d1:
 dca_UNKNOWN_71dc:
     PUSH        DE
     LDAX        (HL+VOICE_INFO_8640_16)
-    ANI         A,(~VOICE_INFO_8640_16_1)
+    ANI         A,(~VOICE_INFO_8640_16_DCA_SUSTAIN_PENDING)
     STAX        (HL+VOICE_INFO_8640_16)
 
-    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH_BFR_EDIT)
+    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
     MVI         B,PATCH_DCA1_ENV_STEP_END
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
@@ -15783,10 +15805,10 @@ dcw_UNKNOWN_7253:
     PUSH        DE
 ; Clear flag.
     LDAX        (HL+VOICE_INFO_8640_16)
-    ANI         A,(~VOICE_INFO_8640_16_2)
+    ANI         A,(~VOICE_INFO_8640_16_DCW_SUSTAIN_PENDING)
     STAX        (HL+VOICE_INFO_8640_16)
 
-    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH_BFR_EDIT)
+    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
     MVI         B,PATCH_DCW1_ENV_STEP_END
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
@@ -15882,10 +15904,10 @@ dco_UNKNOWN_72d4:
     PUSH        DE
 ; Clear flag.
     LDAX        (HL+VOICE_INFO_8640_16)
-    ANI         A,(~VOICE_INFO_8640_16_4)
+    ANI         A,(~VOICE_INFO_8640_16_DCO_SUSTAIN_PENDING)
     STAX        (HL+VOICE_INFO_8640_16)
 
-    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH_BFR_EDIT)
+    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
     MVI         B,PATCH_DCO1_ENV_STEP_END
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
@@ -16010,6 +16032,8 @@ FUN_7354:
 
 ; =============================================================================
 note_off_sets_counter_if_midi_UNKNOWN_7363:
+; @NOTE: In current_note_event_origin_8015, 80h means the note came from MIDI
+; (set at the MIDI note handler), 0 means the keyboard.
     ONIW        (V_OFFSET(current_note_event_origin_8015)),KEYBOARD_NOTE_ON
     JR          note_off_UNKNOWN_736b
     CALL        set_counter_for_voice_d_7da7
@@ -16122,7 +16146,7 @@ voice_process_envelopes_MAYBE_73d4:
     JR          _jump_to_exit_73f9
 
 ; Flag set.
-    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH_BFR_EDIT)
+    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
     MVI         B,PATCH_DCA1_ENV_STEP_END
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
     OFFI        A,VOICE_INFO_8640_15_USES_LINE_2_PARAMS
@@ -16143,11 +16167,11 @@ _jump_to_exit_73f9:
 
 _flag_clear_73fb:
     LDAX        (HL+VOICE_INFO_8640_16)
-    ONI         A,VOICE_INFO_8640_16_DCA_ENV_STEP_FINISHED_MAYBE
+    ONI         A,VOICE_INFO_8640_16_DCA_ENV_SUSTAINED
     JR          _flag_clear_7408
 
 ; Clear flag.
-    ANI         A,(~VOICE_INFO_8640_16_DCA_ENV_STEP_FINISHED_MAYBE)
+    ANI         A,(~VOICE_INFO_8640_16_DCA_ENV_SUSTAINED)
     STAX        (HL+VOICE_INFO_8640_16)
 
     LDAX        (HL+VOICE_INFO_8640_17_DCA_ENV_CURRENT_STEP_MAYBE)
@@ -16163,10 +16187,10 @@ _store_current_env_step_7409:
     CALL        dca_UNKNOWN_71dc
 
     LDAX        (HL+VOICE_INFO_8640_16)
-    ONI         A,VOICE_INFO_8640_16_DCW_ENV_STEP_FINISHED_MAYBE
+    ONI         A,VOICE_INFO_8640_16_DCW_ENV_SUSTAINED
     JR          _flag_clear_741b
 
-    ANI         A,(~VOICE_INFO_8640_16_DCW_ENV_STEP_FINISHED_MAYBE)
+    ANI         A,(~VOICE_INFO_8640_16_DCW_ENV_SUSTAINED)
     STAX        (HL+VOICE_INFO_8640_16)
 
     LDAX        (HL+VOICE_INFO_8640_18_DCW_ENV_CURRENT_STEP_MAYBE)
@@ -16181,10 +16205,10 @@ _store_current_env_step_741d:
     STAX        (HL+VOICE_INFO_8640_18_DCW_ENV_CURRENT_STEP_MAYBE)
     CALL        dcw_UNKNOWN_7253
     LDAX        (HL+VOICE_INFO_8640_16)
-    ONI         A,VOICE_INFO_8640_16_DCO_ENV_STEP_FINISHED_MAYBE
+    ONI         A,VOICE_INFO_8640_16_DCO_ENV_SUSTAINED
     JR          _flag_clear_742f
 
-    ANI         A,(~VOICE_INFO_8640_16_DCO_ENV_STEP_FINISHED_MAYBE)
+    ANI         A,(~VOICE_INFO_8640_16_DCO_ENV_SUSTAINED)
     STAX        (HL+VOICE_INFO_8640_16)
 
     LDAX        (HL+VOICE_INFO_8640_19_DCO_ENV_CURRENT_STEP_MAYBE)
@@ -16736,7 +16760,7 @@ LAB_76a7:
     OFFIW       (V_OFFSET(data_80f3)),020h
     JR          LAB_76be
 
-    ONIW        (V_OFFSET(ui_flag_set_when_editing_8024)),1
+    ONIW        (V_OFFSET(patch_update_voices_live_flag_8024)),1
     CALL        FUN_7354
 LAB_76b1:
     ANIW        (V_OFFSET(data_80f3)),0
@@ -16756,7 +16780,7 @@ LAB_76bb:
 
 LAB_76be:
     POP         DE
-    OFFIW       (V_OFFSET(ui_flag_set_when_editing_8024)),1
+    OFFIW       (V_OFFSET(patch_update_voices_live_flag_8024)),1
     JR          LAB_76b1
 
     MOV         A,D
@@ -16808,7 +16832,7 @@ _voice_loop_76dd:
 
 LAB_7712:
     ANIW        (V_OFFSET(UNKNOWN_flags_80c9)),11110011b
-    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH_BFR_EDIT)
+    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
     LDED        (UNKNOWN_pointer_to_patch_data_80d1)
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
@@ -16848,7 +16872,7 @@ LAB_773c:
     STAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
     LDED        (UNKNOWN_pointer_to_patch_data_80d1)
     DMOV        EA,DE
-    STEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH_BFR_EDIT)
+    STEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
 
 ; Restore original interrupt masking.
     POP         V
@@ -17247,7 +17271,7 @@ LAB_7921:
 
 LAB_7928:
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
-    ORI         A,VOICE_INFO_8640_15_20
+    ORI         A,VOICE_INFO_8640_15_PITCH_RESEND_PENDING
     STAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
     RET
 
@@ -17392,7 +17416,7 @@ UNKNOWN_voice_info_vibrato_79af:
     STAX        (HL+VOICE_INFO_8640_14_FLAGS_UNKNOWN)
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
-    ORI         A,VOICE_INFO_8640_15_20
+    ORI         A,VOICE_INFO_8640_15_PITCH_RESEND_PENDING
     STAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
     RET
 
@@ -17813,7 +17837,7 @@ LAB_7bba:
     LDEAX       (HL+VOICE_INFO_8640_F_ACCUMULATOR_MSB)
     DMOV        DE,EA
 ; Is this loading the pitch?
-    LDEAX       (HL+VOICE_INFO_8640_1E_FREQ_WORD_PREV)
+    LDEAX       (HL+VOICE_INFO_8640_1E_PITCH_WORD_PREV)
 
     OFFI        B,VOICE_INFO_8640_15_PORTA_DESCENDING
     JR          LAB_7bc9
@@ -17826,11 +17850,11 @@ LAB_7bc9:
 
 LAB_7bcc:
     ONI         B,VOICE_INFO_8640_15_8
-    STEAX       (HL+VOICE_INFO_8640_1E_FREQ_WORD_PREV)
+    STEAX       (HL+VOICE_INFO_8640_1E_PITCH_WORD_PREV)
     JR          LAB_7bea
 
 LAB_7bd3:
-    LDEAX       (HL+VOICE_INFO_8640_1E_FREQ_WORD_PREV)
+    LDEAX       (HL+VOICE_INFO_8640_1E_PITCH_WORD_PREV)
     ONI         C,VOICE_INFO_8640_14_8
     JR          LAB_7bdb
 
@@ -17840,10 +17864,10 @@ LAB_7bdb:
     OFFI        C,VOICE_INFO_8640_14_VIBRATO_ENABLED
     JRE         LAB_7c01
 
-    ONI         B,VOICE_INFO_8640_15_20
+    ONI         B,VOICE_INFO_8640_15_PITCH_RESEND_PENDING
     JRE         _move_to_next_voice_7ce0
 
-    ANI         B,~VOICE_INFO_8640_15_20
+    ANI         B,~VOICE_INFO_8640_15_PITCH_RESEND_PENDING
     JRE         _prepare_pitch_value_for_upd933_7cbc
 
 LAB_7bea:
@@ -17867,7 +17891,7 @@ LAB_7bfc:
     JRE         _prepare_pitch_value_for_upd933_7cbc
 
 LAB_7c01:
-    ANI         B,~VOICE_INFO_8640_15_20
+    ANI         B,~VOICE_INFO_8640_15_PITCH_RESEND_PENDING
     PUSH        EA
     PUSH        HL
     PUSH        BC
@@ -17882,14 +17906,14 @@ LAB_7c01:
     ORI         A,VOICE_DATA_8600_0_2
     DW 00BFh   ;    STAX        (HL+00h)
 
-    LDEAX       (HL+VOICE_INFO_8640_8_WORD)
+    LDEAX       (HL+VOICE_DATA_8600_8)
     LXI         DE,0
     DNE         EA,DE
     JR          LAB_7c2f
 
     MVI         E,1
     DSUB        EA,DE
-    STEAX       (HL+VOICE_INFO_8640_8_WORD)
+    STEAX       (HL+VOICE_DATA_8600_8)
     DI
     LXI         EA,0
     STEAX       (HL+VOICE_DATA_8600_C)
@@ -18093,7 +18117,7 @@ voice_get_pointer_to_line_pair_voice_7d05:
 ; HL: Pointer to edit buffer.
 ; =============================================================================
 MAYBE_get_pointer_to_edit_buffer_7d0a:
-    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH_BFR_EDIT)
+    LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
     DMOV        HL,EA
     RET
 
