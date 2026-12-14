@@ -402,15 +402,15 @@ by unrelated code. `_C_WORD` may still be correct via a path these tests did not
 
 Purely per-tick fields are `+0E`, `+0F/+10`, and the flag bytes `+13`, `+14`, `+15`, `+16`.
 
-**Portamento glide** (`LAB_7bba`, reached with portamento on and multiple notes active): loads
-`+1E/+1F`, then adds or subtracts `+0F/+10` via
+**Portamento glide** (`_glide_offset_pitch_7bba`, reached with portamento on and multiple notes
+active): loads `+1E/+1F`, then adds or subtracts `+0F/+10` via
 `add_de_to_ea_clamp_at_ffff_0245` / `subtract_de_from_ea_clamp_at_0_024b`, and stores back to
 `+1E/+1F`. Direction is selected by `OFFI B,VOICE_INFO_8640_15_10`. So `+1E/+1F` reads as a current
 pitch glided toward a target, `+0F/+10` as the per-tick step, and bit 4 of `+15` as the direction.
 **Solo mode is required for the glide path to run at all.** With portamento enabled and two notes
-held but Solo off, `LAB_7bba` is never reached — tracing shows it absent. Pressing **Solo**
-(`kc10`, sets `FLAGS_8031_SOLO_MODE` in `perf_mode_flags_8031`) makes `LAB_7bba`, `LAB_7bcc`, `7B93`
-and `7BA1` all execute. Enabling portamento itself is straightforward: CC#65 value `7Fh`, or the
+held but Solo off, `_glide_offset_pitch_7bba` is never reached — tracing shows it absent. Pressing
+**Solo** (`kc10`, sets `FLAGS_8031_SOLO_MODE` in `perf_mode_flags_8031`) makes
+`_glide_offset_pitch_7bba`, `_store_glide_pitch_7bcc`, `7B93` and `7BA1` all execute. Enabling portamento itself is straightforward: CC#65 value `7Fh`, or the
 front-panel button, sets `VOICE_INFO_8640_14_PORTA` (**bit 4** of `+14h`) in all 8 entries,
 observed as `09h` → `19h`.
 
@@ -440,7 +440,8 @@ with the accumulator taking 38 distinct values across that window, and the `+14h
 set throughout. With portamento **off** the two words never diverged in 70 samples. Outside a glide
 both hold the current note's value, which is why they looked like duplicates at first. Both are
 half the value of `+11h/+12h` for the same note: they are pitch in 8.8 **semitones**, not frequency
-(high byte = μPD933 note number = MIDI note − 7, per `4aba`; doubled into the 7.9 word at `LAB_70ae`).
+(high byte = μPD933 note number = MIDI note − 7, per `4aba`; doubled into the 7.9 word at
+`_clamp_and_double_pitch_70ae`).
 The constants were renamed from `_FREQ_WORD_*` to `_PITCH_WORD_*` (and `_11_FREQUENCY` to `_11_UPD933_PITCH`) to match.
 
 `@UNSURE:` exactly how the accumulator feeds the μPD933 has not been traced.
