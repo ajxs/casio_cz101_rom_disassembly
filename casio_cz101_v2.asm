@@ -2517,7 +2517,8 @@ input_env_point_end_2429:
 ; Load the currently selected step.
 ; If it's equal to the current end step, reset to step 8.
     LDAW        (V_OFFSET(env_currently_selected_step_8039))
-    NEAW        (V_OFFSET(env_currently_selected_end_803a))  ; Skip if (A≠(V.wa)).
+; Skip if (A≠(V.wa)).
+    NEAW        (V_OFFSET(env_currently_selected_end_803a))
     MVI         A,7
 
 ; Store the new end step.
@@ -2578,13 +2579,12 @@ input_env_step_up_2475:
     CALL        check_if_ui_screen_is_env_2c9c
     RET
 
-; Test that current step isn't equal to the currently selected
-; end step.
+; Test that current step isn't equal to the currently selected end step.
     LDAW        (V_OFFSET(env_currently_selected_step_8039))
-    NEAW        (V_OFFSET(env_currently_selected_end_803a))     ; Skip if 08039h != 0803Ah.
+; Skip if 08039h != 0803Ah.
+    NEAW        (V_OFFSET(env_currently_selected_end_803a))
 
-; If the step is the last step, set A to 0FFh,
-; so that it overflows back to 0.
+; If the step is the last step, set A to 0FFh, so that it overflows back to 0.
     MVI         A,0FFh
 
 ; Increment, and store.
@@ -2678,6 +2678,7 @@ input_up_down_held_env_24d0:
 ; executed loads HL; the rest are NOPs. Each entry point below loads its own
 ; handler (24E2: 2681, 24E5: 2685, ...) then runs through the rest unchanged.
 ; The "redundant" LXIs are the entry points: don't remove them.
+; =============================================================================
 input_up_down_dca1_key_follow_24e2:
     LXI         HL,dca1_key_follow_modified_2681
 
@@ -3912,7 +3913,8 @@ _cursor_index_1_2a13:
     LDAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))
 
 ; Test whether Up/Down was pressed.
-    BIT         UI_FLAGS_BIT_VALUE_DOWN,(V_OFFSET(ui_flags_8038))  ; Skip if 08038h & 1 == 1.
+; Skip if 08038h & 1 == 1.
+    BIT         UI_FLAGS_BIT_VALUE_DOWN,(V_OFFSET(ui_flags_8038))
     JR          _is_solo_voice_index_3_2a1c
 
 ; Return if A == 0, or A == 3.
@@ -3978,7 +3980,8 @@ ui_env_2a5f:
 ; Determine which envelope type is selected based on the UI flags.
 ; Load the appropriate string (amp/pitch/wave) into HL.
     LXI         HL,str_amp_step
-    OFFIW       (V_OFFSET(ui_flags_8038)),UI_FLAGS_ENV_DCA  ; Skip if ((V.wa) & byte == 0)
+; Skip if ((V.wa) & byte == 0)
+    OFFIW       (V_OFFSET(ui_flags_8038)),UI_FLAGS_ENV_DCA
     JR          _print_env_ui_2a70
 
     LXI         HL,str_wave_step
@@ -5199,7 +5202,8 @@ midi_send_next_pending_byte_3027:
 ; Check whether the write and read offsets are equal, indicating that the
 ; MIDI TX buffer is empty.
     LDAW        (V_OFFSET(midi_buffer_offset_tx_read_8059))
-    EQAW        (V_OFFSET(midi_buffer_offset_tx_write_8058))    ; Skip if (A=(V.wa)).
+; Skip if (A=(V.wa)).
+    EQAW        (V_OFFSET(midi_buffer_offset_tx_write_8058))
     JR          _send_byte_3033
 
     MVIW        (V_OFFSET(midi_tx_data_pending_8040)),1
@@ -5252,7 +5256,8 @@ midi_get_incoming_data_3048:
     MOV         L,A
     MVI         H,(midi_data_incoming_8400 >> 8)
     LDAX        (HL)
-    ONIW        (V_OFFSET(midi_sysex_rx_active_805f)),1b        ; Skip if A & (V.wa) != 0.
+; Skip if A & (V.wa) != 0.
+    ONIW        (V_OFFSET(midi_sysex_rx_active_805f)),1b
     RETS
 
 ; A byte arrived during SysEx: restart the receive timeout that
@@ -5266,11 +5271,13 @@ _rx_buffer_empty_3065:
     EI
 
 ; Return if SysEx inactive.
-    ONIW        (V_OFFSET(midi_sysex_rx_active_805f)),1b        ; Skip if 0805fh & 1 != 0.
+; Skip if 0805fh & 1 != 0.
+    ONIW        (V_OFFSET(midi_sysex_rx_active_805f)),1b
     RET
 
 ; Test whether the SysEx timeout timer has elapsed.
-    ONIW        (V_OFFSET(midi_sysex_rx_timeout_flag_8062)),1b        ; Skip if flag set.
+; Skip if flag set.
+    ONIW        (V_OFFSET(midi_sysex_rx_timeout_flag_8062)),1b
     JR          _sysex_hasnt_timed_out_3072
 
 ; Timed out: abandon the SysEx message.
@@ -5402,10 +5409,12 @@ _sysex_inactive_30c9:
     MVIW        (V_OFFSET(midi_incoming_data_index_flag_805b)),1
 
 ; If the status byte is between 0xBF and 0xE0, only one data byte is expected.
-    GTI         A,0BFh                              ; Skip if incoming status > BFh.
+; Skip if incoming status > BFh.
+    GTI         A,0BFh
     RET
 
-    LTI         A,0E0h                              ; Skip if incoming status < E0h.
+; Skip if incoming status < E0h.
+    LTI         A,0E0h
     RET
 
     MVIW        (V_OFFSET(midi_incoming_data_index_flag_805b)),0
@@ -5453,12 +5462,14 @@ midi_process_message_data_3102:
     EI
 
 ; If SysEx is active...
-    OFFIW       (V_OFFSET(midi_sysex_rx_active_805f)),1b        ;Skip if AND result is zero.
+; Skip if AND result is zero.
+    OFFIW       (V_OFFSET(midi_sysex_rx_active_805f)),1b
     JMP         midi_process_message_data_sysex_active_332d
 
 ; Check whether the incoming MIDI message byte was 0.
 ; If so, return.
-    NEIW        (V_OFFSET(midi_incoming_command_byte_805a)),0 ; If not the same, skip.
+; If not the same, skip.
+    NEIW        (V_OFFSET(midi_incoming_command_byte_805a)),0
     RET
 
 ; Skips if a borrow is generated by the decrement.
@@ -5512,7 +5523,8 @@ midi_process_message_complete_312b:
     POP         V
 
 ; Test if solo mode active.
-    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE  ; Skip if 08031h & 04h == 0.
+; Skip if 08031h & 04h == 0.
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     JRE         midi_process_message_complete_solo_mode_active_3161
 
 ; If the MIDI channel doesn't match the message, return.
@@ -5551,7 +5563,8 @@ midi_process_message_complete_solo_mode_active_3161:
     SUBNB       A,B                                 ; Skip if no borrow.
     RET
 
-    GTAW        (V_OFFSET(midi_solo_max_voice_index_8035))       ; Skip if A > 08035h.
+; Skip if A > 08035h.
+    GTAW        (V_OFFSET(midi_solo_max_voice_index_8035))
     JRE         store_midi_voice_index_3142
 
     RET
@@ -5624,7 +5637,8 @@ midi_process_note_on_off_note_too_high_31a0:
 ; =============================================================================
 midi_process_cc_31a6:
     LDAW        (V_OFFSET(midi_incoming_data_first_byte_805d))
-    LTI         A,07ah                              ; Skip if A is less than 07Ah.
+; Skip if A is less than 07Ah.
+    LTI         A,07ah
     JRE         midi_process_mode_change_31c6
 
     NEI         A,41h                               ; Skip if A != 41.
@@ -5800,18 +5814,21 @@ _store_voice_flags_3257:
 ; values ignored.
 ; =============================================================================
 midi_process_cc_vibrato_on_off_3267:
-    NEIW        (V_OFFSET(midi_incoming_data_second_byte_805e)),0 ; Skip if 0805eh != 0.
+; Skip if 0805eh != 0.
+    NEIW        (V_OFFSET(midi_incoming_data_second_byte_805e)),0
     JR          _incoming_vibrato_off_3280
 
 ; If the incoming vibrato value is not zero,
 ; exit if it's anything other than 07Fh.
-    EQIW        (V_OFFSET(midi_incoming_data_second_byte_805e)),7Fh ; Skip if 0805eh == 07Fh.
+; Skip if 0805eh == 07Fh.
+    EQIW        (V_OFFSET(midi_incoming_data_second_byte_805e)),7Fh
     RET
 
 ; The incoming vibrato value is 07Fh = On.
 ; Test if 08034h the same as the selected solo voice index?
     LDAW        (V_OFFSET(midi_incoming_solo_voice_index_8034))
-    EQAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))  ; Skip if equal.
+; Skip if equal.
+    EQAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))
     JR          _incoming_vibrato_on_voice_not_selected_3279
 
 ; The selected channel: clear its vibrato flag, then toggle it as the
@@ -5835,7 +5852,8 @@ _incoming_vibrato_off_3280:
 
 ; Test again if 08034h the same as the selected solo voice index?
     LDAW        (V_OFFSET(midi_incoming_solo_voice_index_8034))
-    EQAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))  ; Skip if equal.
+; Skip if equal.
+    EQAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))
     JR          _incoming_vibrato_off_voice_not_selected_3296
 
     MOV         A,B
@@ -5893,7 +5911,8 @@ midi_process_cc_volume_MAYBE_32b4:
 
 ; =============================================================================
 midi_process_prog_change_32d5:
-    OFFIW       (V_OFFSET(midi_prog_change_disabled_8036)),1b        ; Skip if 08036h & 1h == 0.
+; Skip if 08036h & 1h == 0.
+    OFFIW       (V_OFFSET(midi_prog_change_disabled_8036)),1b
     RET
 
     LDAW        (V_OFFSET(midi_incoming_data_first_byte_805d))
@@ -5919,7 +5938,8 @@ midi_process_prog_change_32d5:
 ; 08034h is set in the main MIDI message complete handler.
     PUSH        V
     LDAW        (V_OFFSET(midi_incoming_solo_voice_index_8034))
-    NEAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))     ; Skip if 025h !== 034h.
+; Skip if 025h !== 034h.
+    NEAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))
     JR          selected_solo_voice_same_as_midi_channel_32f9
 
 ; Get pointer to voice indexed by A.
@@ -6248,7 +6268,8 @@ _edit_buffer_selected_3441:
 
 _is_cartridge_inserted_3446:
 ; Check if CRT is inserted. Exit if not.
-    OFFIW       (V_OFFSET(cartridge_disconnected_8022)),1b        ; Skip if ((V.wa) & byte = 0)
+; Skip if ((V.wa) & byte = 0)
+    OFFIW       (V_OFFSET(cartridge_disconnected_8022)),1b
     JRE         midi_sysex_end_336a
 
 ; Construct the patch index argument.
@@ -6700,8 +6721,10 @@ midi_get_midi_channel_3683:
 ; =============================================================================
 midi_send_prog_change_369a:
 ; Test if MIDI program changes are disabled.
-    BIT         0,(V_OFFSET(midi_prog_change_disabled_8036))    ; Skip if bit is high.
-    OFFI        A,PATCH_FLAGS_MODIFIED                          ; Skip if (A & byte == 0)
+; Skip if bit is high.
+    BIT         0,(V_OFFSET(midi_prog_change_disabled_8036))
+; Skip if (A & byte == 0)
+    OFFI        A,PATCH_FLAGS_MODIFIED
     RET
 
 ; Mask INTE1.
@@ -6711,7 +6734,8 @@ midi_send_prog_change_369a:
 ; Construct the MIDI program change message byte, and test if it is identical
 ; to the last sent byte.
     CALL        midi_construct_message_byte_prog_change_3679
-    NEAW        (V_OFFSET(midi_previous_message_type_805c))      ; Skip if (A≠(V.wa)).
+; Skip if (A≠(V.wa)).
+    NEAW        (V_OFFSET(midi_previous_message_type_805c))
     JR          _send_prog_change_data_byte_36af
 
     STAW        (V_OFFSET(midi_previous_message_type_805c))
@@ -8923,14 +8947,16 @@ INTT0_INTT1_4080:
     JRE         timer_1_irq_button_repeat_411e
 
 ; Timer 0 fired?
-    SKNIT       FT0                                 ; Skip if FT0 == 0. Reset if 1.
+; Skip if FT0 == 0. Reset if 1.
+    SKNIT       FT0
     JRE         timer_0_irq_40e0
 
 ; With INTT1 masked, it must be INTT0.
     OFFI        MKL,MKL_MKT1                        ; Skip if INTT1 unmasked.
     JRE         timer_0_irq_40e0
 
-    SKNIT       FT1                                 ; Skip if FT1 == 0. Reset if 1.
+; Skip if FT1 == 0. Reset if 1.
+    SKNIT       FT1
     NOP
     JRE         timer_1_irq_button_repeat_411e
 
@@ -9350,10 +9376,12 @@ cartridge_insert_check_424c:
     RET
 
 ; The cartridge has been disconnected.
-    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX       ; Skip if 08031h & 08h == 0.
+; Skip if 08031h & 08h == 0.
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
     JRE         _cart_disconnected_tone_mix_active_426e
 
-    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE      ; Skip if 08031h & 04h == 0.
+; Skip if 08031h & 04h == 0.
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     JRE         _cart_disconnected_solo_mode_active_427c
 
 ; Test whether the patch needs to be reloaded.
@@ -9421,11 +9449,13 @@ _check_next_channel_4295:
 ; =============================================================================
 patch_index_is_available_429a:
 ; Test if patch bit 7 set...
-    OFFI        A,PATCH_FLAGS_MODIFIED                    ; Skip if A & 80h == 0.
+; Skip if A & 80h == 0.
+    OFFI        A,PATCH_FLAGS_MODIFIED
     RETS
 
 ; Test if bit 6 (Cartridge) is set...
-    ONI         A,PATCH_FLAGS_CARTRIDGE                    ; Skip if A & 40h == 1.
+; Skip if A & 40h == 1.
+    ONI         A,PATCH_FLAGS_CARTRIDGE
     RETS
 
 ; Test if cart inserted. Skip if cartridge is NOT inserted.
@@ -9875,7 +9905,8 @@ lcd_update_cursor_and_leds_44eb:
 
 ; Cursor positions exist. Return unless the update flag is set
 ; (timer_0_irq_40e0 sets it every 36h ticks).
-    BIT         LCD_FLAGS_UPDATE_BIT,(V_OFFSET(lcd_flags_8049))     ; Skip if bit set.
+; Skip if bit set.
+    BIT         LCD_FLAGS_UPDATE_BIT,(V_OFFSET(lcd_flags_8049))
     RET
 
 ; Clear the update flag, and toggle the cursor enable bit, so the cursor
@@ -9900,7 +9931,8 @@ _blink_off_cursor_off_update_led_and_exit_4507:
     RET
 
 _no_cursor_4511:
-    BIT         LCD_FLAGS_CURSOR_OFF_BIT,(V_OFFSET(lcd_flags_8049))   ; Skip if 08049h & 2h == 1.
+; Skip if 08049h & 2h == 1.
+    BIT         LCD_FLAGS_CURSOR_OFF_BIT,(V_OFFSET(lcd_flags_8049))
     RET
     JR          _blink_off_cursor_off_update_led_and_exit_4507
 
@@ -10160,7 +10192,8 @@ _p_button_counter_reset_4619:
 _p_button_held_461d:
 ; Check if P button held for 16 cycles.
     INRW        (V_OFFSET(p_button_hold_counter_804a))
-    GTIW        (V_OFFSET(p_button_hold_counter_804a)),16   ; Skip if greater than 16.
+; Skip if greater than 16.
+    GTIW        (V_OFFSET(p_button_hold_counter_804a)),16
     RET
 
 ; P button held for 16 cycles.
@@ -10556,7 +10589,8 @@ keyboard_handle_note_event_4779:
     CALL        midi_send_key_event_363f
 
 ; If Local Control (MIDI CC 122 == 0) is disabled, skip note on/off handling.
-    OFFIW       (V_OFFSET(local_mode_keyboard_disabled_8016)),1b        ; Skip if (A & byte == 0)
+; Skip if (A & byte == 0)
+    OFFIW       (V_OFFSET(local_mode_keyboard_disabled_8016)),1b
     JR          _exit_4799
 
     CALL        channel_get_info_table_ptr_for_selected_solo_voice_479d
@@ -10628,8 +10662,10 @@ channel_get_info_table_ptr_47bb:
 ; HL: Channel Info (0x8100)
 ; =============================================================================
 note_on_off_47be:
-    ONI         E,KEYBOARD_NOTE_ON              ; Skip if NOTE ON (E & 80h != 0).
-    CALL        note_off_4800                   ; NOTE OFF path. Skips on return.
+; Skip if NOTE ON (E & 80h != 0).
+    ONI         E,KEYBOARD_NOTE_ON
+; NOTE OFF path. Skips on return.
+    CALL        note_off_4800
     CALL        note_on_47c8                    ; NOTE ON path.
     RET
 
@@ -11670,7 +11706,8 @@ _button_up_4b06:
 ; A: Button code.
 ; =============================================================================
 input_button_down_4b0a:
-    ONIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_VALUE_REPEAT     ; Skip if 08037h & 80h == 1.
+; Skip if 08037h & 80h == 1.
+    ONIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_VALUE_REPEAT
     JRE         _value_repeat_mode_inactive_4b18
 
 ; Value repeat active.
@@ -11683,13 +11720,15 @@ input_button_down_4b0a:
     RET
 
 _value_repeat_mode_inactive_4b18:
-    ONIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_TUNE_REPEAT     ; Skip if 08037h & 40h == 1.
+; Skip if 08037h & 40h == 1.
+    ONIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_TUNE_REPEAT
     JR          _input_button_down_table_jumpoff_4b23
 
     NEI         A,BUTTON_TUNE_DOWN                          ; Skip if A !== 68h.
     JR          _input_button_down_table_jumpoff_4b23
 
-    NEI         A,BUTTON_TUNE_UP                            ; Skip if A !== 06Ah.
+; Skip if A !== 06Ah.
+    NEI         A,BUTTON_TUNE_UP
     JR          _input_button_down_table_jumpoff_4b23
 
     RET
@@ -11756,7 +11795,8 @@ _input_button_down_table_jumpoff_4b23:
 
 _value_repeat_active_4b96:
 ; Test if value down is set.
-    BIT         UI_FLAGS_BIT_VALUE_DOWN,(V_OFFSET(ui_flags_8038))  ; Skip if bit is high.
+; Skip if bit is high.
+    BIT         UI_FLAGS_BIT_VALUE_DOWN,(V_OFFSET(ui_flags_8038))
     JR          _was_button_value_up_4b9e
 
 ; Test if button was value down.
@@ -11792,7 +11832,8 @@ input_button_up_4bb0:
     NEI         A,BUTTON_MEMORY_PROTECT
     JRE         input_button_up_jumpoff_4bc2
 
-    OFFIW       (V_OFFSET(ui_flags_8037)),FLAGS_8037_VALUE_REPEAT  ; Skip if ((V.wa) & byte == 0)
+; Skip if ((V.wa) & byte == 0)
+    OFFIW       (V_OFFSET(ui_flags_8037)),FLAGS_8037_VALUE_REPEAT
     JRE         _value_repeat_active_4b96
 
     OFFIW       (V_OFFSET(ui_flags_8037)),FLAGS_8037_TUNE_REPEAT
@@ -12346,7 +12387,8 @@ vibrato_apply_channel_flags_4dc9:
     ONI         A,CHANNEL_FLAGS_VIBRATO               ; Skip if vibrato on.
     ORI         B,10b
 
-    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE ; Skip if ((V.wa) & byte == 0)
+; Skip if ((V.wa) & byte == 0)
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     ORI         B,100b
 
 ; Solo Off / Vibrato On  : 0000
@@ -12447,7 +12489,8 @@ set_leds_based_on_porta_solo_4e2f:
     ONI         A,CHANNEL_FLAGS_PORTA                 ; Skip if portamento on.
     ORI         B,10b
 
-    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE  ; Skip if ((V.wa) & byte == 0)
+; Skip if ((V.wa) & byte == 0)
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     ORI         B,100b
 
     MOV         A,B
@@ -12523,7 +12566,8 @@ input_patch_8_4e71:
 
 ; Write button is INACTIVE.
 ; Test if tone mix active.
-    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX   ; Skip if ((V.wa) & byte = 0)
+; Skip if ((V.wa) & byte = 0)
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
     JRE         input_patch_tone_mix_active_4f1c
 
 ; Tone mix inactive.
@@ -12611,7 +12655,8 @@ patch_save_4ec2:
     POP         BC
 
 ; Return unless a write is in progress.
-    BIT         0,(V_OFFSET(write_button_currently_pressed_8021))   ; Skip if bit is high.
+; Skip if bit is high.
+    BIT         0,(V_OFFSET(write_button_currently_pressed_8021))
     RET
 
 ; Write button is ACTIVE.
@@ -12752,7 +12797,8 @@ input_memory_select_cartridge_4f46:
 
 ; Write button INACTIVE.
 ; Test if Tone Mix ACTIVE.
-    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX   ; Skip if ((V.wa) & byte = 0)
+; Skip if ((V.wa) & byte = 0)
+    OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
     JRE         _tone_mix_active_4f89
 
 ; Tone Mix INACTIVE.
@@ -12841,7 +12887,8 @@ input_select_4f9d:
 ; The following section updates the patch index
 ; prior to selecting a save index during saving a patch.
 _write_button_active_4faf:
-    BIT         0,(V_OFFSET(write_button_currently_pressed_8021))   ; Skip if bit is high.
+; Skip if bit is high.
+    BIT         0,(V_OFFSET(write_button_currently_pressed_8021))
     RET
 
 ; Return unless a destination, Internal or Cartridge, has been chosen.
@@ -12909,7 +12956,8 @@ patch_save_compare_index_if_modified_4ff9:
     LDAW        (V_OFFSET(patch_index_8026))
 
 ; Update this patch index if the patch is modified.
-    OFFI        A,PATCH_FLAGS_MODIFIED              ; Skip if ((V.wa) & byte = 0)
+; Skip if ((V.wa) & byte = 0)
+    OFFI        A,PATCH_FLAGS_MODIFIED
     STAW        (V_OFFSET(patch_index_compare_8008))
 
     RET
@@ -13286,7 +13334,8 @@ solo_mode_apply_510c:
 solo_load_unselected_channels_512d:
 ; Call the switch routine for every channel EXCEPT the currently selected one:
 ; each EQIW skips its CALL when the channel matches.
-    EQIW        (V_OFFSET(currently_selected_solo_midi_channel_8025)),0   ; Skip if ((V.wa)=byte)
+; Skip if ((V.wa)=byte)
+    EQIW        (V_OFFSET(currently_selected_solo_midi_channel_8025)),0
     CALL        midi_solo_mode_voice_switch_0_5146
 
     EQIW        (V_OFFSET(currently_selected_solo_midi_channel_8025)),1
@@ -14743,7 +14792,8 @@ ui_midi_basic_5781:
     INR         A
     CALL        lcd_convert_2_digit_number_to_ascii_2d12
     CALL        lcd_print_number_cursor_position_0_542b
-    ONIW        (V_OFFSET(midi_prog_change_disabled_8036)),1b        ; Skip if A & (V.wa) != 0.
+; Skip if A & (V.wa) != 0.
+    ONIW        (V_OFFSET(midi_prog_change_disabled_8036)),1b
     JR          _prog_change_enabled_57a5
 
 ; Program change disabled.
