@@ -815,25 +815,25 @@ reset_00c0:
 UNUSED_cz5000_read_from_upd933_00c7:
     ANI        PB,11111011b
     MOV        A,(8000h)
-    ORI        PB,00000100b
+    ORI        PB,100b
     RET
 
 UNUSED_cz5000_read_from_upd933_00d2:
     ANI        PB,11111011b
     LDAX       (HL)
-    ORI        PB,00000100b
+    ORI        PB,100b
     RET
 
 UNUSED_cz5000_read_from_upd933_2_00da:
     ANI        PB,11110111b
     MOV        A,(8000h)
-    ORI        PB,00001000b
+    ORI        PB,1000b
     RET
 
 UNUSED_cz5000_read_from_upd933_00e5:
     ANI        PB,11110111b
     LDAX       (HL)
-    ORI        PB,00001000b
+    ORI        PB,1000b
     RET
 
 ; Probably for CZ230S?.
@@ -1189,7 +1189,7 @@ subtract_de_from_ea_clamp_at_0_024b:
 ; =============================================================================
 portamento_time_modified_create_freq_increment_0287:
     MOV         C,A
-    ANI         C,00001111b
+    ANI         C,1111b
 
     MOV         B,A
     ANI         B,01110000b
@@ -1198,7 +1198,7 @@ portamento_time_modified_create_freq_increment_0287:
     NEI         B,0
     JR          _exit_02a6
 
-    ORI         C,10h
+    ORI         C,00010000b
 
 _loop_0298:
     NEI         B,10h
@@ -2029,7 +2029,7 @@ skips_on_return_based_on_ui_screen_and_line_select_2185:
     LXI         DE,patch_buffer_edit_8300 + PATCH_PFLAG
     DW 00ABh   ;    LDAX        (DE+00h)
 ; Mask the line select setting.
-    ANI         A,00000011b
+    ANI         A,11b
 
 ; Return if line select is set to 1+2' (both lines' screens are valid).
     NEI         A,PATCH_PFLAG_LINE_SELECT_1_2       ; Skip if (r≠byte)
@@ -2431,7 +2431,7 @@ input_line_select_23c0:
     LXI         DE,patch_buffer_edit_8300
     DW 00ABh   ;    LDAX        (DE+PATCH_PFLAG)
     MOV         C,A
-    ANI         A,3
+    ANI         A,11b
     LXI         HL,line_select_next_value_table_23e3
     LDAX        (HL+A)
     ANI         C,11111100b
@@ -2459,21 +2459,21 @@ input_mod_noise_23e7:
 ; Write button inactive.
     LXI         DE,patch_buffer_edit_8300
     DW 00ABh   ;    LDAX        (DE+PATCH_PFLAG)
-    ONI         A,2
+    ONI         A,10b
     RET
 
     LDAX        (DE+PATCH_DCO1_WAVEFORM_2)
-    ONI         A,010h
+    ONI         A,00010000b
 
     JR          _enable_noise_23fb
 
-    ANI         A,0c3h
+    ANI         A,11000011b
 
     JR          _store_noise_mod_23ff
 
 _enable_noise_23fb:
-    ANI         A,0DBh
-    ORI         A,018h
+    ANI         A,11011011b
+    ORI         A,00011000b
 
 _store_noise_mod_23ff:
     STAX        (DE+PATCH_DCO1_WAVEFORM_2)
@@ -2488,19 +2488,19 @@ input_mod_ring_2408:
 
     LXI         DE,patch_buffer_edit_8300
     DW 00ABh   ;    LDAX        (DE+PATCH_PFLAG)
-    ONI         A,2
+    ONI         A,10b
     RET
 
     LDAX        (DE+PATCH_DCO1_WAVEFORM_2)
-    ONI         A,020h
+    ONI         A,00100000b
     JR          _enable_ring_241c
 
-    ANI         A,0c3h
+    ANI         A,11000011b
     JR          _store_ring_mod_2420
 
 _enable_ring_241c:
-    ANI         A,0e7h
-    ORI         A,020h
+    ANI         A,11100111b
+    ORI         A,00100000b
 
 _store_ring_mod_2420:
     STAX        (DE+PATCH_DCO1_WAVEFORM_2)
@@ -2559,7 +2559,7 @@ _clear_sustain_bits_loop_245a:
 
     POP         HL
     POP         V
-    OFFI        A,80h
+    OFFI        A,10000000b
     JR          _update_env_flags_and_reload_246a
 
     LDAX        (HL+B)
@@ -3034,7 +3034,7 @@ input_up_down_env_262d:
     MOV         C,A
     CALL        get_ptr_to_currently_selected_env_step_data_2c90
     INX         HL
-    OFFIW       (V_OFFSET(env_currently_selected_level_raw_803b)),80h
+    OFFIW       (V_OFFSET(env_currently_selected_level_raw_803b)),10000000b
     ORI         C,10000000b
     CALL        ui_env_set_modified_flag_if_value_changed_2673
     MOV         A,C
@@ -3066,7 +3066,7 @@ _env_value_changed_2669:
 ; =============================================================================
 ui_env_set_modified_flag_if_value_changed_2673:
     PUSH        BC
-    ANI         C,7Fh
+    ANI         C,01111111b
     LDAX        (HL+B)
     ANI         A,01111111b
     EQA         A,C
@@ -3115,7 +3115,7 @@ _inc_dec_key_follow_2696:
     LDAX        (HL+A)
     STAX        (DE+1)  ; ..._KEY_FOLLOW_SCALE (setting + 1).
     POP         V
-    ORI         A,30h
+    ORI         A,00110000b
     MOV         C,A
     MOV         A,(ui_cursor_index_8055)
     CALL        lcd_print_number_to_cursor_position_and_update_547c
@@ -3219,7 +3219,7 @@ _redraw_waveform_2716:
 ; type (D bits 7-6) is recomputed from whichever wave is 6-8.
 ; =============================================================================
 edit_waveform_encode_mfw_data_271d:
-    ANI         D,03fh
+    ANI         D,00111111b
     MOV         A,B
     LTI         B,06h
     JR          edit_waveform_encode_mfw_data_set_resonance_272d
@@ -3257,10 +3257,10 @@ _merge_wave_bits_273b:
     SLR         A
     SLR         A
     ORA         E,A
-    ORI         E,2h
+    ORI         E,10b
     NEI         C,0
-    ANI         E,0E0h
-    ANI         E,0FEh
+    ANI         E,11100000b
+    ANI         E,11111110b
     BIT         UI_FLAGS_ENV_OSC_2_BIT,(V_OFFSET(ui_flags_8038))
     JR          _store_dco1_waveform_2760
 
@@ -3355,15 +3355,15 @@ ui_detune_modified_polarity_27c6:
     BIT         UI_FLAGS_BIT_VALUE_DOWN,(V_OFFSET(ui_flags_8038))
     JR          _value_up_clear_polarity_27cf
 
-    OFFI        A,1
+    OFFI        A,1b
     RET
     JR          _toggle_polarity_27d2
 
 _value_up_clear_polarity_27cf:
-    ONI         A,1
+    ONI         A,1b
     RET
 _toggle_polarity_27d2:
-    XRI         A,1
+    XRI         A,1b
     STAX        (DE+PATCH_DETUNE_POLARITY)
 
 ui_detune_modified_exit_27d6:
@@ -3452,7 +3452,7 @@ _lfo_wave_4_2829:
     RET
 
 _store_lfo_wave_282e:
-    ANI         A,0d1h
+    ANI         A,11010001b
     ORA         A,B
     STAX        (DE+PATCH_LFO_WAVE)
     JRE         vibrato_modified_287e
@@ -3654,15 +3654,15 @@ master_tune_get_key_transpose_offset_290e:
 ; =============================================================================
 signed_add_de_to_ea_2917:
     MOV         A,EAH
-    OFFI        A,80h
+    OFFI        A,10000000b
     JR          signed_add_ea_negative_292e
 
-    OFFI        D,80h
+    OFFI        D,10000000b
     JR          signed_add_opposite_signs_293d
 
 ; =============================================================================
 signed_add_same_sign_291f:
-    ANI         D,7Fh
+    ANI         D,01111111b
     ANI         A,01111111b
     MOV         EAH,A
     DADD        EA,DE
@@ -3673,7 +3673,7 @@ signed_add_same_sign_291f:
 
 ; =============================================================================
 signed_add_ea_negative_292e:
-    ONI         D,80h
+    ONI         D,10000000b
     JR          _de_positive_swap_operands_2939
 
     CALL        signed_add_same_sign_291f
@@ -3690,7 +3690,7 @@ _de_positive_swap_operands_2939:
 
 ; =============================================================================
 signed_add_opposite_signs_293d:
-    ANI         D,7Fh
+    ANI         D,01111111b
     DLT         EA,DE
     JR          _result_positive_294b
 
@@ -3818,7 +3818,7 @@ tone_mix_level_to_attenuation_29ae:
 input_up_down_midi_29b8:
 ; Test cursor index.
     MOV         A,(ui_cursor_index_8055)
-    OFFI        A,1
+    OFFI        A,1b
     JR          _cursor_index_1_29d9
 
 ; Cursor index 0.
@@ -3849,7 +3849,7 @@ _print_ui_and_exit_29d5:
 
 _cursor_index_1_29d9:
     LDAW        (V_OFFSET(midi_prog_change_disabled_8036))
-    XRI         A,1
+    XRI         A,1b
     STAW        (V_OFFSET(midi_prog_change_disabled_8036))
     JR          _print_ui_and_exit_29d5
 
@@ -3939,7 +3939,7 @@ _solo_mode_selected_voice_update_2a1f:
 _cursor_index_2_2a34:
 ; Toggle whether program change enabled.
     LDAW        (V_OFFSET(midi_prog_change_disabled_8036))
-    XRI         A,1
+    XRI         A,1b
     STAW        (V_OFFSET(midi_prog_change_disabled_8036))
     JRE         _update_ui_and_exit_2a0f
 
@@ -3956,14 +3956,14 @@ ui_waveform_2a3c:
     PUSH        BC
 
 ; Use logical OR to convert the number to ASCII.
-    ORI         B,30h
+    ORI         B,00110000b
     MOV         A,B
     MOV         C,A
     CALL        lcd_print_number_cursor_position_0_542b
 
     POP         BC
 ; Use logical OR to convert the number to ASCII.
-    ORI         C,30h
+    ORI         C,00110000b
     CALL        lcd_print_number_to_cursor_position_1_and_update_5476
     RET
 
@@ -3997,7 +3997,7 @@ _print_env_ui_2a70:
     MOV         C,A
 
 ; Logical OR to convert the value to ASCII.
-    ORI         C,30h
+    ORI         C,00110000b
     CALL        lcd_print_number_position_0_5422
 
     LDAW        (V_OFFSET(env_currently_selected_step_8039))
@@ -4074,7 +4074,7 @@ ui_print_key_follow_screen_2ad8:
     LXI         HL,str_key_follow
     CALL        lcd_print_2_lines_53fe
     POP         V
-    ORI         A,30h
+    ORI         A,00110000b
     MOV         C,A
     CALL        lcd_print_number_to_cursor_position_0_and_update_5474
     RET
@@ -4087,7 +4087,7 @@ ui_detune_2ae6:
 
 ; If the detune polarity is negative, print '-'.
     LDAX        (DE+PATCH_DETUNE_POLARITY)
-    ONI         A,1
+    ONI         A,1b
     JR          _print_detune_notes_2af9
 
     MVI         C,'-'
@@ -4112,7 +4112,7 @@ _print_detune_notes_2af9:
     MOV         C,A
 
 ; Logical OR to convert value to ASCII.
-    ORI         C,30h
+    ORI         C,00110000b
     CALL        lcd_print_number_cursor_position_1_542d
 
 ; Print the detune fine value.
@@ -4350,14 +4350,14 @@ ui_waveform_get_wave_numbers_2c21:
 ; Clear C in-case waveform 2 isn't set.
     MVI         C,0
 ; Test whether a second waveform is set.
-    ONI         E,00000010b
+    ONI         E,10b
     JR          _waveform_1_2c32
 
 ; Waveform 2.
     MOV         A,E
     SLR         A
     SLR         A
-    ANI         A,00000111b
+    ANI         A,111b
     CALL        ui_waveform_get_wave_number_from_mfw_data_2c3d
     MOV         C,A
 
@@ -4533,7 +4533,7 @@ check_if_ui_screen_is_env_2c9c:
     RET
 
 ; Test if the active UI screen corresponds to env.
-    ONI         A,1                                 ; Skip if A & 1h != 0.
+    ONI         A,1b                                ; Skip if A & 1h != 0.
     RET
 
     RETS
@@ -4552,7 +4552,7 @@ ui_env_update_step_direction_and_sustain_flags_2ca7:
     LXI         BC,0
     DCX         HL
     LDAX        (HL)
-    ANI         A,7
+    ANI         A,111b
     STAX        (HL+)
     PUSH        V
 
@@ -4567,17 +4567,17 @@ _step_loop_2cb3:
     MOV         D,A
     LDAX        (HL-)
     MOV         E,A
-    ONI         A,80h
+    ONI         A,10000000b
     JR          _set_step_direction_2ccb
 
     OFFIW       (V_OFFSET(ui_flags_8038)),UI_FLAGS_SUSTAIN_SEEN
-    ANI         E,7Fh
+    ANI         E,01111111b
     ORIW        (V_OFFSET(ui_flags_8038)),UI_FLAGS_SUSTAIN_SEEN
 
 _set_step_direction_2ccb:
     ANI         A,01111111b
     SUBNB       A,C
-    ORI         D,80h
+    ORI         D,10000000b
     MOV         A,D
     STAX        (HL+)
     MOV         A,E
@@ -4785,7 +4785,7 @@ ui_env_convert_rate_from_0_99_range_2d70:
     PUSH        EA
     LTI         A,99
     MVI         A,99
-    ONIW        (V_OFFSET(ui_flags_8038)),0Ch
+    ONIW        (V_OFFSET(ui_flags_8038)),1100b
     JR          _env_is_dco_2d88
 
     MVI         B,119
@@ -5252,7 +5252,7 @@ midi_get_incoming_data_3048:
     MOV         L,A
     MVI         H,(midi_data_incoming_8400 >> 8)
     LDAX        (HL)
-    ONIW        (V_OFFSET(midi_sysex_rx_active_805f)),1     ; Skip if A & (V.wa) != 0.
+    ONIW        (V_OFFSET(midi_sysex_rx_active_805f)),1b        ; Skip if A & (V.wa) != 0.
     RETS
 
 ; A byte arrived during SysEx: restart the receive timeout that
@@ -5266,11 +5266,11 @@ _rx_buffer_empty_3065:
     EI
 
 ; Return if SysEx inactive.
-    ONIW        (V_OFFSET(midi_sysex_rx_active_805f)),1     ; Skip if 0805fh & 1 != 0.
+    ONIW        (V_OFFSET(midi_sysex_rx_active_805f)),1b        ; Skip if 0805fh & 1 != 0.
     RET
 
 ; Test whether the SysEx timeout timer has elapsed.
-    ONIW        (V_OFFSET(midi_sysex_rx_timeout_flag_8062)),1   ; Skip if flag set.
+    ONIW        (V_OFFSET(midi_sysex_rx_timeout_flag_8062)),1b        ; Skip if flag set.
     JR          _sysex_hasnt_timed_out_3072
 
 ; Timed out: abandon the SysEx message.
@@ -5325,7 +5325,7 @@ _wait_until_all_data_is_sent_3084:
 
 ; If the pending data flag isn't set, skip sending.
 ; Skip if ((V.wa) & byte == 0
-    OFFIW       (V_OFFSET(midi_tx_data_pending_8040)),1
+    OFFIW       (V_OFFSET(midi_tx_data_pending_8040)),1b
     CALL        midi_send_next_byte_3098
 
     EI
@@ -5349,7 +5349,7 @@ midi_send_next_byte_3098:
 ; =============================================================================
 midi_process_message_30a1:
 ; Is this a data or status message?
-    ONI         A,80h                               ; Skip if A & 80h != 0.
+    ONI         A,10000000b                         ; Skip if A & 80h != 0.
     JRE         midi_process_message_data_3102
 
 ; Skip if A > 0xEF, meaning this is a SysEx or unsupported message.
@@ -5453,7 +5453,7 @@ midi_process_message_data_3102:
     EI
 
 ; If SysEx is active...
-    OFFIW       (V_OFFSET(midi_sysex_rx_active_805f)),1      ;Skip if AND result is zero.
+    OFFIW       (V_OFFSET(midi_sysex_rx_active_805f)),1b        ;Skip if AND result is zero.
     JMP         midi_process_message_data_sysex_active_332d
 
 ; Check whether the incoming MIDI message byte was 0.
@@ -5500,7 +5500,7 @@ _store_first_incoming_byte_3126:
 midi_process_message_complete_312b:
 ; Test the channel of the incoming MIDI message.
     LDAW        (V_OFFSET(midi_incoming_command_byte_805a))
-    ANI         A,00001111b
+    ANI         A,1111b
     PUSH        V
 
 ; If the MIDI channel has been overriden in hardware, use this channel
@@ -5532,7 +5532,7 @@ store_midi_voice_index_3142:
 
     SLR         A
     SLR         A
-    ANI         A,00001110b
+    ANI         A,1110b
     TABLE
     JB
     DW          midi_process_note_off_316a
@@ -5650,7 +5650,7 @@ midi_process_mode_change_31c6:
 ; Validate incoming MIDI channel.
 ; Mask the incoming message's MIDI channel.
     LDAW        (V_OFFSET(midi_incoming_command_byte_805a))
-    ANI         A,00001111b
+    ANI         A,1111b
     MOV         B,A
 
 ; If the MIDI channel has been overriden in hardware, use this channel
@@ -5665,7 +5665,7 @@ midi_process_mode_change_31c6:
 
 ; A = ((A - 0x7A) & 0b111) << 1.
     SUI         A,07Ah
-    ANI         A,00000111b
+    ANI         A,111b
     SLL         A
     TABLE
     JB
@@ -5875,7 +5875,7 @@ midi_process_cc_volume_MAYBE_32b4:
     SLR         A
     SLR         A
     SLR         A
-    ANI         A,00001111b
+    ANI         A,1111b
     MOV         PA,A
     MVI         A,0F0h
     MOV         MA,A
@@ -5893,12 +5893,12 @@ midi_process_cc_volume_MAYBE_32b4:
 
 ; =============================================================================
 midi_process_prog_change_32d5:
-    OFFIW       (V_OFFSET(midi_prog_change_disabled_8036)),1    ; Skip if 08036h & 1h == 0.
+    OFFIW       (V_OFFSET(midi_prog_change_disabled_8036)),1b        ; Skip if 08036h & 1h == 0.
     RET
 
     LDAW        (V_OFFSET(midi_incoming_data_first_byte_805d))
     MOV         B,A
-    ANI         B,00001111b
+    ANI         B,1111b
     ANI         A,01100000b
 
 ; Test whether the patch number is too high (60h or above)
@@ -5962,8 +5962,8 @@ midi_process_pitch_bend_330b:
     SLL         A
 
 ; Bit 6 of the LSB becomes bit 0, the eighth bit of the value.
-    OFFIW       (V_OFFSET(midi_incoming_data_first_byte_805d)),40h
-    ORI         A,1
+    OFFIW       (V_OFFSET(midi_incoming_data_first_byte_805d)),01000000b
+    ORI         A,1b
 
 ; Is A < 0x80?
     MVI         B,80h
@@ -5979,7 +5979,7 @@ _subtract_b_from_a_3322:
     SUB         A,B
 
 ; Skip if A > 0x80.
-    ONI         A,80h
+    ONI         A,10000000b
     JR          _store_value_and_exit_332a
 
 ; If A == 0xFF, increment to overflow back to 0.
@@ -6012,7 +6012,7 @@ midi_process_message_data_sysex_active_332d:
 _sysex_function_not_set_3344:
     PUSH        V
     LDAW        (V_OFFSET(midi_sysex_incoming_header_stage_8064))
-    ANI         A,00000111b
+    ANI         A,111b
     SLL         A
     TABLE
     JB
@@ -6128,7 +6128,7 @@ midi_sysex_function_jumpoff_33aa:
 ; Load the selected SysEx function, mask it, and load the associated function
 ; pointer from the table.
     LDAW        (V_OFFSET(midi_sysex_function_8066))
-    ANI         A,00000111b
+    ANI         A,111b
     SLL         A
     TABLE
     JB
@@ -6182,7 +6182,7 @@ _transpose_negative_33f2:
 ; =============================================================================
 midi_sysex_tone_mix_33fe:
     POP         V
-    ONI         A,40h  ; Skip if bit 6 is set: Tone Mix on.
+    ONI         A,01000000b ; Skip if bit 6 is set: Tone Mix on.
     JR          midi_sysex_tone_mix_off_341e
 
 ; Disable Solo mode, and enable Tone Mix.
@@ -6225,7 +6225,7 @@ midi_sysex_remote_programming_send_342b:
     JRE         _edit_buffer_selected_3441
 
     MOV         B,A
-    ANI         B,00001111b
+    ANI         B,1111b
 
     ANI         A,01100000b
 
@@ -6248,7 +6248,7 @@ _edit_buffer_selected_3441:
 
 _is_cartridge_inserted_3446:
 ; Check if CRT is inserted. Exit if not.
-    OFFIW       (V_OFFSET(cartridge_disconnected_8022)),1      ; Skip if ((V.wa) & byte = 0)
+    OFFIW       (V_OFFSET(cartridge_disconnected_8022)),1b        ; Skip if ((V.wa) & byte = 0)
     JRE         midi_sysex_end_336a
 
 ; Construct the patch index argument.
@@ -6300,7 +6300,7 @@ midi_sysex_remote_programming_receive_3465:
     JR          _patch_is_internal_3485
 
 ; Exit if the cartridge is disconnected.
-    OFFIW       (V_OFFSET(cartridge_disconnected_8022)),1
+    OFFIW       (V_OFFSET(cartridge_disconnected_8022)),1b
     JMP         midi_sysex_end_336a
 
 _patch_is_internal_3485:
@@ -6343,7 +6343,7 @@ midi_sysex_send_query_response_34a7:
     LDAW        (V_OFFSET(midi_basic_channel_override_8032))
     BIT         0,(V_OFFSET(midi_basic_channel_overridden_8033))
     LDAW        (V_OFFSET(midi_channel_basic_8000))
-    ANI         A,00001111b
+    ANI         A,1111b
     MOV         B,A
 
 ; Load the currently selected MIDI voice, and add this to the
@@ -6355,7 +6355,7 @@ midi_sysex_send_query_response_34a7:
     MVI         A,0Fh
 
 ; Add 0x70 to create the MIDI byte to send.
-    ORI         A,70h
+    ORI         A,01110000b
     CALL        midi_clear_last_message_and_send_3078
 
     MVI         A,30h
@@ -6382,7 +6382,7 @@ midi_sysex_send_remote_programming_response_34e0:
     LDAW        (V_OFFSET(midi_channel_basic_8000))
 ; All SysEx transmissions specify the channel by 0x70 + Channel.
 ; Mask these bits when testing the value.
-    ORI         A,070h
+    ORI         A,01110000b
     CALL        midi_clear_last_message_and_send_3078
     MVI         A,30h
     CALL        midi_clear_last_message_and_send_3078
@@ -6408,7 +6408,7 @@ midi_sysex_remote_programming_send_patch_3505:
 send_patch_byte_loop_351a:
     LDAX        (HL+)
     PUSH        V
-    ANI         A,00001111b
+    ANI         A,1111b
     CALL        midi_clear_last_message_and_send_3078
     POP         V
     SLR         A
@@ -6428,7 +6428,7 @@ midi_sysex_remote_programming_receive_patch_3532:
     PUSH        V
 
 ; Test whether we've already received the MIDI channel byte for this message.
-    OFFIW       (V_OFFSET(midi_sysex_rx_channel_byte_received_8065)),1
+    OFFIW       (V_OFFSET(midi_sysex_rx_channel_byte_received_8065)),1b
     JRE         _rx_channel_byte_already_received_35b9
 
 ; If the MIDI channel has been overriden in hardware, use this channel
@@ -6438,7 +6438,7 @@ midi_sysex_remote_programming_receive_patch_3532:
     LDAW        (V_OFFSET(midi_channel_basic_8000))
 ; All SysEx transmissions specify the channel by 0x70 + Channel.
 ; Mask these bits when testing the value.
-    ORI         A,070h
+    ORI         A,01110000b
     MOV         B,A
     POP         V
 ; A: Incoming MIDI data byte.
@@ -6528,7 +6528,7 @@ _rx_channel_byte_already_received_35b9:
 ; Send the handshake response.
 ; All SysEx transmissions specify the channel by 0x70 + Channel.
 ; Mask these bits when testing the value.
-    ORI         A,070h
+    ORI         A,01110000b
     CALL        midi_clear_last_message_and_send_3078
     MVI         A,30h
     CALL        midi_clear_last_message_and_send_3078
@@ -6590,12 +6590,12 @@ midi_sysex_process_incoming_data_mode_query_3618:
     LDAW        (V_OFFSET(patch_index_8026))
     ANI         A,01111111b
     OFFI        A,PATCH_FLAGS_PRESET
-    ANI         A,00001111b
+    ANI         A,1111b
     CALL        midi_clear_last_message_and_send_3078
 
     CALL        channel_get_selected_solo_midi_channel_flags_4d7e
     LDAX        (BC)
-    ANI         A,30h
+    ANI         A,00110000b
     CALL        midi_clear_last_message_and_send_3078
     JMP         midi_sysex_end_336a
 
@@ -6675,7 +6675,7 @@ midi_get_midi_channel_3683:
 
 ; Load the currently selected mono MIDI voice.
     LDAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))
-    ANI         A,00000011b
+    ANI         A,11b
     MOV         B,A
 
 ; If the MIDI channel has been overriden in hardware, use this channel
@@ -6683,7 +6683,7 @@ midi_get_midi_channel_3683:
     LDAW        (V_OFFSET(midi_basic_channel_override_8032))
     BIT         0,(V_OFFSET(midi_basic_channel_overridden_8033))
     LDAW        (V_OFFSET(midi_channel_basic_8000))
-    ANI         A,00001111b
+    ANI         A,1111b
 
 ; Add the currently selected mono MIDI voice to the base channel,
 ; clamp the final channel value at 0-15.
@@ -6722,8 +6722,8 @@ _send_prog_change_data_byte_36af:
     PUSH        V
 
 ; Clamp at 0-15.
-    OFFI        A,10h
-    ANI         A,00001111b
+    OFFI        A,00010000b
+    ANI         A,1111b
     CALL        midi_add_byte_to_tx_buffer_and_send_307b
     POP         V
 
@@ -6734,7 +6734,7 @@ _send_prog_change_data_byte_36af:
 ; =============================================================================
 midi_send_pitch_bend_36bd:
 ; Return if a SysEx receive is active.
-    OFFIW       (V_OFFSET(midi_sysex_rx_active_805f)),1
+    OFFIW       (V_OFFSET(midi_sysex_rx_active_805f)),1b
     RET
 
     PUSH        V
@@ -9055,7 +9055,7 @@ _process_power_button_counter_4102:
 
 ; Counter passed zero.
     MVIW        (V_OFFSET(power_button_blink_counter_8050)),20h
-    ORIW        (V_OFFSET(power_button_blink_flag_8051)),1
+    ORIW        (V_OFFSET(power_button_blink_flag_8051)),1b
 
 _process_sysex_timeout_counters_410b:
     DCRW        (V_OFFSET(midi_sysex_rx_timeout_counter_2_8060))
@@ -9138,7 +9138,7 @@ clear_memory_block_4144:
 
 ; Set up the counter for the BLOCK transfer instruction.
 ; Perform a modulo operation, in case the total number of bytes is below 64.
-    ANI         C,63
+    ANI         C,00111111b
 _clear_memory_block_loop_4148:
     LXI         HL,block_of_64_zeroes_4152
     BLOCK
@@ -9324,7 +9324,7 @@ _set_keygroups_off_loop_422a:
     ANI         A,11111110b
     STAX        (HL+)
     POP         V
-    ANI         A,1
+    ANI         A,1b
     ORAX        (HL)
     STAX        (HL)
     MVIW        (V_OFFSET(keyboard_input_group_first_changed_8010)),0
@@ -9399,7 +9399,7 @@ _solo_mode_active_patch_test_loop_427e:
 
 ; This channel's patch was on the removed cartridge: switch it to the preset
 ; with the same number.
-    ANI         A,00001111b
+    ANI         A,1111b
     ORI         A,PATCH_FLAGS_PRESET
     CALL        midi_prog_change_solo_voice_520d
 
@@ -9449,7 +9449,7 @@ patch_index_substitute_preset_if_cart_missing_42a4:
     RET
 
 _substitute_preset_42a9:
-    ANI         A,00001111b
+    ANI         A,1111b
     ORI         A,PATCH_FLAGS_PRESET
     RET
 
@@ -9513,18 +9513,18 @@ UNUSED_lcd_convert_byte_to_hex_ascii_42e5:
 ; A: Digit as a hexadecimal ASCII character.
 ; =============================================================================
 UNUSED_lcd_convert_digit_to_hex_ascii_42f8:
-    ANI         A,00001111b
+    ANI         A,1111b
     LTI         A,10
     JR          _digit_above_9_4300
 
 ; If the digit is between 0-9, add '30' to conver to ASCII.
-    ORI         A,30h
+    ORI         A,00110000b
     RET
 
 _digit_above_9_4300:
 ; If the digit is above 9, subtract 9, and add '40' to conver to ASCII.
     SUI         A,9
-    ORI         A,40h
+    ORI         A,01000000b
     RET
 
 ; =============================================================================
@@ -9917,7 +9917,7 @@ _power_input_check_loop_451b:
 ; Poll the power line input.
 ; If a signal isn't detected in 16 iterations,
 ; then fall-through to power down.
-    OFFI        PB,80h ; Skip if zero.
+    OFFI        PB,10000000b ; Skip if zero.
     RET
 
     DCR         C
@@ -9983,7 +9983,7 @@ _battery_low_blink_power_led_4552:
 
 ; Toggle LED4 Line 0 (Power Button)
     LDAW        (V_OFFSET(led_4_state_8017))
-    XRI         A,1
+    XRI         A,1b
     STAW        (V_OFFSET(led_4_state_8017))
     CALL        led_4_update_4ce6
     RET
@@ -9997,7 +9997,7 @@ main_apo_check_4562:
 
 _apo_active_4569:
 ; If this flag is set, act as though the APO is inactive.
-    OFFIW       (V_OFFSET(input_received_ignore_apo_flag_8042)),1
+    OFFIW       (V_OFFSET(input_received_ignore_apo_flag_8042)),1b
     JRE         _apo_inactive_4594
 
     CALL        main_apo_check_for_input_45ad
@@ -10138,7 +10138,7 @@ _switch_active_4605:
     LDAX        (HL)
     SLR         A
     SLR         A
-    ANI         A,00001111b
+    ANI         A,1111b
     STAW        (V_OFFSET(midi_basic_channel_override_8032))
     MVIW        (V_OFFSET(midi_basic_channel_overridden_8033)),1
     RET
@@ -10267,7 +10267,7 @@ _scan_key_group_loop_467e:
     DMOV        DE,EA
 
 ; group[0] = this reading, inverted to active-high (no keys pressed = 0FFh).
-    XRI         A,0FFh
+    XRI         A,11111111b
     STAX        (HL+)
 
 ; group[1] = group[0] | (old)group[0].
@@ -10309,7 +10309,7 @@ _scan_key_group_loop_467e:
 ; Update the latest group found to have changed this pass, and set the
 ; keyboard 'updated' flag.
     STAW        (V_OFFSET(keyboard_input_group_last_changed_8011))
-    ORIW        (V_OFFSET(keyboard_input_groups_updated_8013)),1
+    ORIW        (V_OFFSET(keyboard_input_groups_updated_8013)),1b
 
 _advance_loop_46bf:
     INR         C
@@ -10375,7 +10375,7 @@ _validate_switch_read_46f1:
     LDEAX       (HL)
     DMOV        DE,EA
 
-    XRI         A,0FFh
+    XRI         A,11111111b
     STAX        (HL+)
 
     ORA         A,E
@@ -10399,7 +10399,7 @@ _validate_switch_read_46f1:
 
 ; If the window changed, record this line as the active one and stop: only
 ; one button line is handled per pass.
-    ONI         A,0FFh
+    ONI         A,11111111b
     JR          _advance_loop_471b
 
     MOV         A,C
@@ -10556,7 +10556,7 @@ keyboard_handle_note_event_4779:
     CALL        midi_send_key_event_363f
 
 ; If Local Control (MIDI CC 122 == 0) is disabled, skip note on/off handling.
-    OFFIW       (V_OFFSET(local_mode_keyboard_disabled_8016)),1      ; Skip if (A & byte == 0)
+    OFFIW       (V_OFFSET(local_mode_keyboard_disabled_8016)),1b        ; Skip if (A & byte == 0)
     JR          _exit_4799
 
     CALL        channel_get_info_table_ptr_for_selected_solo_voice_479d
@@ -10587,7 +10587,7 @@ channel_get_info_table_ptr_for_selected_solo_voice_479d:
 ; HL: Pointer to channel info.
 ; =============================================================================
 channel_get_info_table_ptr_for_index_in_a_47a1:
-    ANI         A,00000011b
+    ANI         A,11b
     SLL         A
     LXI         HL,channel_info_ptr_table_47ae
     LDEAX       (HL+A)
@@ -11481,10 +11481,10 @@ note_slot_to_voice_index_4a63:
 ; This converts as follows: (0->0, 1->5, 2->2, 3->7, 4->4, 5->1, 6->6, 7->3).
 ; Each pair of adjacent slots then maps to a line pair (n, n XOR 5), which a
 ; paired Line Select allocates together.
-    OFFI        A,1
-    XRI         A,04h
+    OFFI        A,1b
+    XRI         A,100b
 ; Clamp.
-    ANI         A,00001111b
+    ANI         A,1111b
     MOV         D,A
     RET
 
@@ -11651,7 +11651,7 @@ input_button_up_down_4af3:
 
     MOV         A,B
     SLL         A
-    ONI         C,0FFh
+    ONI         C,11111111b
     JR          _button_up_4b06
 
     CALL        input_button_down_4b0a
@@ -11935,7 +11935,7 @@ led_1_update_4c74:
 ; =============================================================================
 led_2_update_based_on_patch_index_4c7b:
     LDAW        (V_OFFSET(patch_index_displayed_8027))
-    ANI         A,00001111b
+    ANI         A,1111b
     LXI         HL,led_2_patch_index_mask_4c8c
     LDAX        (HL+A)
     STAW        (V_OFFSET(led_2_state_8019))
@@ -12173,7 +12173,7 @@ led_4_set_line_select_leds_from_pflags_4d4a:
     CALL        channel_get_selected_solo_channel_pflags_pointer_4d6f
     LDAX        (BC)
 ; Mask line select.
-    ANI         A,00000011b
+    ANI         A,11b
 ; Load the correct LED value based on the line select value.
     LXI         HL,pflags_to_line_select_led_conversion_table_4d5f
     LDAX        (HL+A)
@@ -12344,10 +12344,10 @@ vibrato_apply_channel_flags_4dc9:
     MVI         B,0
 
     ONI         A,CHANNEL_FLAGS_VIBRATO               ; Skip if vibrato on.
-    ORI         B,00000010b
+    ORI         B,10b
 
     OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE ; Skip if ((V.wa) & byte == 0)
-    ORI         B,00000100b
+    ORI         B,100b
 
 ; Solo Off / Vibrato On  : 0000
 ; Solo Off / Vibrato Off : 0010
@@ -12445,10 +12445,10 @@ set_leds_based_on_porta_solo_4e2f:
 ; Solo On / Porta Off  = 6
 
     ONI         A,CHANNEL_FLAGS_PORTA                 ; Skip if portamento on.
-    ORI         B,00000010b
+    ORI         B,10b
 
     OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE  ; Skip if ((V.wa) & byte == 0)
-    ORI         B,00000100b
+    ORI         B,100b
 
     MOV         A,B
     TABLE
@@ -12770,7 +12770,7 @@ input_memory_select_cartridge_4f46:
 ; Mask the patch number.
 ; Apply the memory source flag.
     LDAW        (V_OFFSET(patch_index_8026))
-    ANI         A,00001111b
+    ANI         A,1111b
     ORA         A,B
     CALL        patch_index_is_available_429a ; Skips if available.
     RET
@@ -12810,7 +12810,7 @@ _tone_mix_active_4f89:
     NEA         A,B
     RET
     LDAW        (V_OFFSET(patch_index_tone_mix_8007))
-    ANI         A,00001111b
+    ANI         A,1111b
     ORA         A,B
     CALL        patch_index_is_available_429a
     RET
@@ -13084,7 +13084,7 @@ patch_get_pointer_to_index_5072:
 _get_patch_offset_507e:
 ; Create the offset to the selected patch index.
 ; Mask the patch number (0-15), and loop to get the offset to this patch.
-    ANI         A,00001111b
+    ANI         A,1111b
     MVI         B,PATCH_SIZE
 
 _get_offset_loop_5082:
@@ -13437,7 +13437,7 @@ solo_channel_apply_vibrato_51d7:
     PUSH        HL
     CALL        channel_get_flags_ptr_from_info_ptr_4d63
     LDAX        (BC)
-    OFFI        A,010h
+    OFFI        A,00010000b
     JRE         _vibrato_on_51e5
 
     CALL        voice_vibrato_off_channel_7976
@@ -14085,12 +14085,12 @@ lcd_print_number_5436:
     RLL         C
     RLL         C
     RLL         C
-    ANI         C,00000111b
+    ANI         C,111b
 
 ; w >= 6 moves the field one place right.
     LTI         C,6                                 ; Skip next if C < 6.
     ADI         A,1
-    ANI         C,00000011b
+    ANI         C,11b
 
 ; Start at position - (w & 3); BLOCK copies C + 1 characters, so the field
 ; ends at the position.
@@ -14220,13 +14220,13 @@ lcd_load_cursor_indexes_54b6:
 ; A = bits 0-2: No. of cursor indexes.
 ; B = bits 4-6: No. of print-number fields.
     MOV         B,A
-    ANI         A,00000111b
+    ANI         A,111b
     MOV         C,A
     SLR         B
     SLR         B
     SLR         B
     SLR         B
-    ANI         B,00000111b
+    ANI         B,111b
 
 ; Set up the cursor indexes.
 ; Load a pointer to the array of individual indexes into EA.
@@ -14308,7 +14308,7 @@ _exit_54f1:
 
 _set_destination_cursor_location_54f2:
 ; 0x1F is used as a terminating character, as this indicates location 32.
-    ANI         A,00001111b
+    ANI         A,1111b
     ADI         A,1
     SKN         HC                                  ; Skip if HC == 0.
     JR          _exit_54f1
@@ -14423,7 +14423,7 @@ _print_patch_5556:
     PUSH        V
     CALL        lcd_print_2_lines_53fe
     POP         V
-    ANI         A,00001111b
+    ANI         A,1111b
 ; Falls-through below.
 
 ; =============================================================================
@@ -14440,7 +14440,7 @@ lcd_print_patch_number_5560:
 ; =============================================================================
 ui_print_preset_5568:
 ; Mask A so that it contains 0-15.
-    ANI         A,00001111b
+    ANI         A,1111b
     PUSH        V
 
 ; Shift left so that indexes the pointer table.
@@ -14597,7 +14597,7 @@ ui_print_tone_mix_56a6:
     LDAW        (V_OFFSET(tone_mix_level_8006))
 
 ; Convert the tone-mix level (0-7) to ASCII.
-    ORI         A,30h
+    ORI         A,00110000b
     MOV         C,A
     CALL        lcd_print_number_cursor_position_0_542b
 
@@ -14620,7 +14620,7 @@ _tone_mix_patch_is_in_cartridge_56cd:
 
 ; Load the patch index, clamp at 0-15, increment to index from 1, and print.
     LDAW        (V_OFFSET(patch_index_tone_mix_8007))
-    ANI         A,00001111b
+    ANI         A,1111b
     INR         A
     CALL        lcd_convert_2_digit_number_to_ascii_2d12
     CALL        lcd_print_number_0_5465
@@ -14738,12 +14738,12 @@ ui_midi_basic_5781:
 
 ; Load the MIDI channel and mask it to 0-15.
     LDAW        (V_OFFSET(midi_channel_basic_8000))
-    ANI         A,00001111b
+    ANI         A,1111b
 ; Increment to print the number starting from 1.
     INR         A
     CALL        lcd_convert_2_digit_number_to_ascii_2d12
     CALL        lcd_print_number_cursor_position_0_542b
-    ONIW        (V_OFFSET(midi_prog_change_disabled_8036)),1    ; Skip if A & (V.wa) != 0.
+    ONIW        (V_OFFSET(midi_prog_change_disabled_8036)),1b        ; Skip if A & (V.wa) != 0.
     JR          _prog_change_enabled_57a5
 
 ; Program change disabled.
@@ -14772,7 +14772,7 @@ ui_midi_solo_57af:
     LXI         DE,str_prog_change
     CALL        lcd_print_2_lines_53fe
     LDAW        (V_OFFSET(midi_channel_basic_8000))
-    ANI         A,00001111b
+    ANI         A,1111b
     INR         A
     PUSH        V
     CALL        lcd_convert_2_digit_number_to_ascii_2d12
@@ -14783,7 +14783,7 @@ ui_midi_solo_57af:
     MVI         A,010h
     CALL        lcd_convert_2_digit_number_to_ascii_2d12
     CALL        lcd_print_number_cursor_position_1_542d
-    ONIW        (V_OFFSET(midi_prog_change_disabled_8036)),1
+    ONIW        (V_OFFSET(midi_prog_change_disabled_8036)),1b
     JRE         _prog_change_enabled_57e3
 
 ; Program change disabled.
@@ -14964,7 +14964,7 @@ reset_upd933_and_voice_state_6c00:
     PUSH        V
 
 ; Mask all interrupts.
-    ORI         MKL,0FFh
+    ORI         MKL,11111111b
 
 ; Reset all envelopes.
 ; MSB = 07Fh = Direction Up, Max Rate.
@@ -15056,7 +15056,7 @@ _add_8_6c3f:
 
 ; If the previous subtraction operation carried, set bit 7.
     SKN         CY
-    ORIW        (V_OFFSET(pitch_bend_centre_offset_80f2)),80h
+    ORIW        (V_OFFSET(pitch_bend_centre_offset_80f2)),10000000b
 
     MVIW        (V_OFFSET(midi_pitch_bend_last_sent_80f1)),80h
 
@@ -15129,11 +15129,11 @@ _reset_voice_loop_6c9b:
 
     MVI         C,VOICE_INFO_8640_15_LINE_PAIRED
 ; Skip if A & 1 != 0.
-    ONI         A,1
+    ONI         A,1b
     JR          _store_c_in_hl_plus_15_6cf6
 
 ; Skip if voice number is odd.
-    ONIW        (V_OFFSET(voice_number_80d3)),1
+    ONIW        (V_OFFSET(voice_number_80d3)),1b
     JR          _store_c_in_hl_plus_15_6cf6
 
 ; Voice number is odd.
@@ -15141,7 +15141,7 @@ _reset_voice_loop_6c9b:
     JR          _store_c_in_hl_plus_15_6cf6
 
 _line_select_single_6cf1:
-    OFFI        A,1
+    OFFI        A,1b
     ORI         C,VOICE_INFO_8640_15_USES_LINE_2_PARAMS
 
 _store_c_in_hl_plus_15_6cf6:
@@ -15246,7 +15246,7 @@ reset_calibrate_pitch_bend_wheel_input_6d3b:
     EI
 
 _poll_until_intad_occurs_6d54:
-    OFFIW       (V_OFFSET(intein_intad_pending_flag_80ea)),1
+    OFFIW       (V_OFFSET(intein_intad_pending_flag_80ea)),1b
     JR          _poll_until_intad_occurs_6d54
 
 ; Wait until INTAD occurs.
@@ -15255,7 +15255,7 @@ _poll_until_intad_occurs_6d54:
     EI
 
 _poll_until_intad_occurs_6d5d:
-    OFFIW       (V_OFFSET(intein_intad_pending_flag_80ea)),1
+    OFFIW       (V_OFFSET(intein_intad_pending_flag_80ea)),1b
     JR          _poll_until_intad_occurs_6d5d
 
 ; Read the A/D input from the pitch-bend wheel four times, summing the values,
@@ -15333,9 +15333,9 @@ upd933_irq_handler_6dab:
     EXX
     MOV         A,MKL
     PUSH        V
-    ORI         MKL,0FFh
+    ORI         MKL,11111111b
     MOV         A,PB
-    ONI         A,10h                               ; Skip if no IRQ pending.
+    ONI         A,00010000b                         ; Skip if no IRQ pending.
     CALL        upd933_check_irq_dca_6dc3
     POP         V
     DI
@@ -15431,7 +15431,7 @@ upd933_check_irq_dca_6dc3:
 ; The pair's lead is its even-numbered voice (pairs are n and n XOR 5, so
 ; one of each is even): if the partner is even, it becomes the lead.
     DW 00AFh   ;    LDAX        (HL+VOICE_INFO_8640_0_VOICE_NUMBER)
-    ONI         A,1
+    ONI         A,1b
     SHLD        (pointer_to_voice_group_lead_80e1)
 
 _check_tone_mix_partner_6e2e:
@@ -15444,7 +15444,7 @@ _check_tone_mix_partner_6e2e:
     LDEAX       (HL+VOICE_INFO_8640_3_PTR_TO_TONE_MIX_VOICE)
     DMOV        HL,EA
     DW 00AFh   ;    LDAX        (HL+VOICE_INFO_8640_0_VOICE_NUMBER)
-    ONI         A,2
+    ONI         A,10b
     JR          _tone_mix_partner_is_main_voice_6e48
 
     PUSH        HL
@@ -15514,7 +15514,7 @@ upd933_check_irq_dcw_6e86:
     SLRC        A
     JR          upd933_check_irq_dco_6ea6
 
-    ANI         A,00000111b
+    ANI         A,111b
 ; @NOTE: Returns pointer to 0x8640[voice] in HL.
     CALL        voice_get_pointer_to_voice_data_for_voice_number_7cf8
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
@@ -15544,7 +15544,7 @@ _write_next_dcw_step_6ea2:
 ; =============================================================================
 upd933_check_irq_dco_6ea6:
     SLR         A
-    ANI         A,00000111b
+    ANI         A,111b
     CALL        voice_get_pointer_to_voice_data_for_voice_number_7cf8
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     ONI         A,VOICE_INFO_8640_13_ACTIVE
@@ -15615,7 +15615,7 @@ upd933_note_on_no_porta_6ed0:
     STAW        (V_OFFSET(voice_incoming_note_80d6))
     MOV         A,D
     STAW        (V_OFFSET(voice_number_80d3))
-    ANI         A,00000111b
+    ANI         A,111b
     CALL        voice_get_pointer_to_voice_data_for_voice_number_7cf8
     CALL        clear_voice_counter_index_d_7d83
     ANIW        (V_OFFSET(voice_group_flags_80e5)),(~FLAGS_80E5_START_DEFERRED & 0FFh)
@@ -15623,10 +15623,10 @@ upd933_note_on_no_porta_6ed0:
 ; Mask all interrupts.
     MOV         A,MKL
     PUSH        V
-    ORI         MKL,0FFh
+    ORI         MKL,11111111b
 
     CALL        upd933_note_on_damp_voice_if_active_6f22
-    OFFIW       (V_OFFSET(voice_number_80d3)),1
+    OFFIW       (V_OFFSET(voice_number_80d3)),1b
     JRE         _restore_interrupts_start_group_6f19
 
 ; By this point HL = 0x8640.
@@ -15728,7 +15728,7 @@ upd933_start_note_on_voice_group_6f5f:
 ; Save MKL state, and mask all interrupts.
     MOV         A,MKL
     PUSH        V
-    ORI         MKL,0FFh
+    ORI         MKL,11111111b
 
     ANIW        (V_OFFSET(voice_group_flags_80e5)),(~(FLAGS_80E5_LINE_PAIR | FLAGS_80E5_TONE_MIX | FLAGS_80E5_TONE_MIX_LINE_PAIR) & 0FFh)
     SHLD        (pointer_to_current_voice_data_80d9)
@@ -16001,7 +16001,7 @@ _incoming_note_higher_70d0:
 ; HL: Voice data (0x8640[voice]).
 ; =============================================================================
 voice_setup_note_pitch_70d8:
-    OFFIW       (V_OFFSET(intein_intad_pending_flag_80ea)),010h
+    OFFIW       (V_OFFSET(intein_intad_pending_flag_80ea)),00010000b
     JRE         _no_glide_snap_to_incoming_note_712a
 ; Falls-through below.
 
@@ -16295,26 +16295,26 @@ upd933_write_dca_env_step_71dc:
     INR         B
     MOV         C,A
     PUSH        BC
-    ANI         C,7Fh
+    ANI         C,01111111b
     LDAX        (DE+VOICE_INFO_8640_26_DCA_KF_RATE_OFFSET)
     ADD         C,A
-    OFFI        C,80h
+    OFFI        C,10000000b
     MVI         C,7Fh
     MOV         A,C
     POP         BC
-    OFFI        C,80h
+    OFFI        C,10000000b
     ORI         A,10000000b
     MOV         EAL,A
     LDAX        (HL+B)
     MOV         C,A
     PUSH        BC
-    ANI         C,7Fh
+    ANI         C,01111111b
     LDAX        (DE+VOICE_INFO_8640_25_DCA_LEVEL_OFFSET)
     SUBNB       C,A
     MVI         C,0
     MOV         A,C
     POP         BC
-    ONI         C,80h
+    ONI         C,10000000b
     JR          _check_dca_end_step_723e
 
     MOV         C,A
@@ -16322,7 +16322,7 @@ upd933_write_dca_env_step_71dc:
     ONI         A,VOICE_INFO_8640_16_DCA_ENV_SUSTAINED
     JR          _sustain_not_yet_reached_7239
 
-    ORI         C,80h
+    ORI         C,10000000b
     JR          _dca_sustain_flags_done_723d
 
 _sustain_not_yet_reached_7239:
@@ -16332,7 +16332,7 @@ _dca_sustain_flags_done_723d:
     MOV         A,C
 _check_dca_end_step_723e:
     POP         BC
-    ONI         C,80h
+    ONI         C,10000000b
     JR          _write_dca_step_724f
 
     MOV         A,EAL
@@ -16388,7 +16388,7 @@ upd933_write_dcw_env_step_7253:
     LDAX        (HL+B)
     MOV         C,A
     PUSH        BC
-    ANI         C,7Fh
+    ANI         C,01111111b
     LDAX        (DE+VOICE_INFO_8640_27_DCW_KF_LEVEL_OFFSET)
     SUBNB       C,A
     MVI         C,0
@@ -16399,16 +16399,16 @@ upd933_write_dcw_env_step_7253:
     JR          _check_dcw_sustain_72a2
 
     LDAX        (DE+VOICE_INFO_8640_1A_UPD933_WAVEFORM_WORD)
-    ANI         A,0E0h
+    ANI         A,11100000b
     NEI         A,0c0h
     MVI         B,07h
     LDAX        (DE+VOICE_INFO_8640_1A_UPD933_WAVEFORM_WORD)
-    ANI         A,01eh
+    ANI         A,00011110b
     NEI         A,1Ah
     MVI         B,07h
 _check_dcw_sustain_72a2:
     MOV         A,B
-    ONI         C,80h
+    ONI         C,10000000b
     JR          _check_dcw_end_step_72b6
 
     MOV         C,A
@@ -16416,7 +16416,7 @@ _check_dcw_sustain_72a2:
     ONI         A,VOICE_INFO_8640_16_DCW_ENV_SUSTAINED
     JR          _sustain_not_yet_reached_72b1
 
-    ORI         C,80h
+    ORI         C,10000000b
     JR          _dcw_sustain_flags_done_72b5
 
 _sustain_not_yet_reached_72b1:
@@ -16426,19 +16426,19 @@ _dcw_sustain_flags_done_72b5:
     MOV         A,C
 _check_dcw_end_step_72b6:
     POP         BC
-    ONI         C,80h
+    ONI         C,10000000b
     JR          _write_dcw_step_72d0
 
     MOV         A,EAL
     ORI         A,10000000b
     MOV         EAL,A
     LDAX        (DE+VOICE_INFO_8640_1A_UPD933_WAVEFORM_WORD)
-    ANI         A,0E0h
+    ANI         A,11100000b
     NEI         A,0c0h
     JR          _dcw_end_level_7_72ce
 
     LDAX        (DE+VOICE_INFO_8640_1A_UPD933_WAVEFORM_WORD)
-    ANI         A,01eh
+    ANI         A,00011110b
 ; @NOTE: Instruction stacking: the MVI A,087h at _dcw_end_level_7_72ce is a
 ; NOP after MVI A,80h, so A = 80h. If EQI skips the MVI A,80h (A = 1Ah), or
 ; _dcw_end_level_7_72ce is reached by JR, A = 87h.
@@ -16500,7 +16500,7 @@ upd933_write_dco_env_step_72d4:
     LDAX        (HL+B)
     MOV         C,A
     PUSH        BC
-    ANI         C,7Fh
+    ANI         C,01111111b
     LDAX        (DE+VOICE_INFO_8640_21_TARGET_NOTE)
     GTI         A,023h
     JR          _check_dco_sustain_731a
@@ -16518,7 +16518,7 @@ upd933_write_dco_env_step_72d4:
 _check_dco_sustain_731a:
     MOV         A,C
     POP         BC
-    ONI         C,80h
+    ONI         C,10000000b
     JR          _check_dco_end_step_732f
 
     MOV         C,A
@@ -16526,7 +16526,7 @@ _check_dco_sustain_731a:
     ONI         A,VOICE_INFO_8640_16_DCO_ENV_SUSTAINED
     JR          _sustain_step_arm_irq_732a
 
-    ORI         C,80h
+    ORI         C,10000000b
     JR          _dco_sustain_flags_done_732e
 
 _sustain_step_arm_irq_732a:
@@ -16536,7 +16536,7 @@ _dco_sustain_flags_done_732e:
     MOV         A,C
 _check_dco_end_step_732f:
     POP         BC
-    ONI         C,80h
+    ONI         C,10000000b
     JR          _write_dco_step_733a
 
     MOV         A,EAL
@@ -16609,7 +16609,7 @@ note_off_defer_if_midi_7363:
 ; voice_end_envelopes_voice_d_736e).
 ; =============================================================================
 note_off_release_voice_d_736b:
-    ANIW        (V_OFFSET(voice_load_flags_80c9)),00001111b
+    ANIW        (V_OFFSET(voice_load_flags_80c9)),1111b
 ; Falls-through below.
 
 ; =============================================================================
@@ -16720,7 +16720,7 @@ voice_release_envelopes_73d4:
 ; Save interrupt mask state, and mask interrupts.
     MOV         A,MKL
     PUSH        V
-    ORI         MKL,0FFh
+    ORI         MKL,11111111b
 
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     ANI         A,(~VOICE_INFO_8640_13_RETRIGGER_PENDING)
@@ -16885,11 +16885,11 @@ _have_waveform_word_746b:
     OFFI        A,VOICE_INFO_8640_15_LINE_PAIRED
     JR          _voice_is_line_paired_7478
 
-    ANI         D,0c0h
+    ANI         D,11000000b
     JRE         _write_waveform_by_parity_749b
 
 _voice_is_line_paired_7478:
-    OFFIW       (V_OFFSET(voice_number_80d3)),1
+    OFFIW       (V_OFFSET(voice_number_80d3)),1b
     JR          _write_waveform_by_parity_749b
 
     PUSH        HL
@@ -16908,22 +16908,22 @@ _line_pair_voice_uses_dco2_748c:
 
 _merge_line_pair_modulation_7492:
     MOV         A,EAH
-    ANI         A,03ch
+    ANI         A,00111100b
     POP         HL
-    ANI         D,0c0h
+    ANI         D,11000000b
     ORA         D,A
 _write_waveform_by_parity_749b:
     BIT         0,(V_OFFSET(voice_number_80d3))
     JR          _even_voice_write_own_register_74a3
 
-    ANI         D,0c0h
+    ANI         D,11000000b
     JRE         _odd_voice_write_if_changed_7512
 
 _even_voice_write_own_register_74a3:
     PUSH        DE
     PUSH        BC
-    ANI         D,0c0h
-    ANI         B,0c0h
+    ANI         D,11000000b
+    ANI         B,11000000b
     DMOV        EA,DE
     DSUB        EA,BC
     POP         BC
@@ -16931,9 +16931,9 @@ _even_voice_write_own_register_74a3:
     SKN         Z
     JR          _write_modulation_to_voice_plus_2_74d1
 
-    ANI         B,03ch
+    ANI         B,00111100b
     MOV         A,D
-    ANI         A,0c0h
+    ANI         A,11000000b
     ORA         A,B
     MOV         EAH,A
     MOV         (upd933_data_waveform_lsb_80c4),A
@@ -16946,7 +16946,7 @@ _even_voice_write_own_register_74a3:
     CALL        upd933_send_register_and_data_at_hl_743b
 
 _write_modulation_to_voice_plus_2_74d1:
-    ANI         D,03ch
+    ANI         D,00111100b
 
 ; Load the voice number, add 2, and mask to perform a modulo operation
 ; so that the voice number is clamped to 0-7.
@@ -16977,7 +16977,7 @@ _write_modulation_to_voice_plus_2_74d1:
     MOV         A,D
     XRA         A,B
     ANA         A,B
-    ONI         A,010h
+    ONI         A,00010000b
 
 _pop_hl_and_exit_7504:
     JR          _pop_hl_and_exit_7511
@@ -17030,7 +17030,7 @@ voice_update_tuning_offset_752a:
     DW 00AFh   ;    LDAX        (HL+VOICE_INFO_8640_0_VOICE_NUMBER)
 
 ; Even voices jump; odd voices skip the jump and fall through.
-    ONI         A,1
+    ONI         A,1b
     JR          _even_numbered_voice_7536
 
 ; Odd voice.
@@ -17060,7 +17060,7 @@ _even_paired_voice_add_detune_7548:
     LDAX        (HL+PATCH_DETUNE_POLARITY)
     MVI         H,0
 ; Skip if the detune polarity is negative.
-    ONI         A,1
+    ONI         A,1b
     JR          _detune_positive_7567
 
     BIT         FLAGS_80C8_MASTER_TUNE_NEGATIVE_BIT,(V_OFFSET(pitch_flags_80c8))
@@ -17222,7 +17222,7 @@ _store_group_bitmask_7600:
     MOV         A,C
     STAW        (V_OFFSET(voice_bitmask_80d4))
     MOV         A,D
-    OFFI        A,00000100b
+    OFFI        A,100b
     RET
     RETS
 
@@ -17235,7 +17235,7 @@ voice_copy_note_target_to_line_pair_7608:
     PUSH        EA
     PUSH        HL
     DW 00AFh   ;    LDAX        (HL+VOICE_INFO_8640_0_VOICE_NUMBER)
-    OFFI        A,1
+    OFFI        A,1b
     JR          _restore_and_exit_7617
 
     LDAX        (HL+VOICE_INFO_8640_A_NOTE_TARGET)
@@ -17342,15 +17342,15 @@ voice_load_patch_7656:
     MVIW        (V_OFFSET(voice_number_80d3)),0
     ANIW        (V_OFFSET(voice_load_flags_80c9)),00011100b
     DW 00AFh   ;    LDAX        (HL+PATCH_PFLAG)
-    ANI         A,3
-    OFFI        A,2
+    ANI         A,11b
+    OFFI        A,10b
     ORIW        (V_OFFSET(voice_load_flags_80c9)),FLAGS_80C9_PAIRED_LINES
     MVI         B,0
-    ONI         A,1
+    ONI         A,1b
     JR          _store_line_2_select_7684
 
     MVI         B,2h
-    OFFI        A,2
+    OFFI        A,10b
     JR          _store_line_2_select_7684
 
     MVI         B,3
@@ -17369,23 +17369,23 @@ _two_line_patch_odd_voices_first_768f:
     PUSH        V
     LDAW        (V_OFFSET(voice_bitmask_80d4))
     PUSH        V
-    ANI         A,0aah
+    ANI         A,10101010b
     STAW        (V_OFFSET(voice_bitmask_80d4))
     CALL        voice_apply_patch_to_masked_voices_76da
     POP         V
-    ANI         A,055h
+    ANI         A,01010101b
     STAW        (V_OFFSET(voice_bitmask_80d4))
     POP         V
     STAW        (V_OFFSET(voice_number_80d3))
     CALL        voice_apply_patch_to_masked_voices_76da
 _patch_applied_76a7:
-    OFFIW       (V_OFFSET(voice_load_solo_flags_80f3)),020h
+    OFFIW       (V_OFFSET(voice_load_solo_flags_80f3)),00100000b
     JR          _solo_channel_damp_voice_pair_76be
 
-    ONIW        (V_OFFSET(patch_update_voices_live_flag_8024)),1
+    ONIW        (V_OFFSET(patch_update_voices_live_flag_8024)),1b
     CALL        voice_damp_all_7354
 _clear_solo_flags_and_delay_76b1:
-    ANIW        (V_OFFSET(voice_load_solo_flags_80f3)),0
+    ANIW        (V_OFFSET(voice_load_solo_flags_80f3)),0b
     MVI         B,03h
 _delay_outer_loop_76b6:
     DCR         B
@@ -17402,15 +17402,15 @@ _delay_spin_76bb:
 
 _solo_channel_damp_voice_pair_76be:
     POP         DE
-    OFFIW       (V_OFFSET(patch_update_voices_live_flag_8024)),1
+    OFFIW       (V_OFFSET(patch_update_voices_live_flag_8024)),1b
     JR          _clear_solo_flags_and_delay_76b1
 
     MOV         A,D
-    ANI         A,3
+    ANI         A,11b
     SLL         A
     STAW        (V_OFFSET(voice_load_solo_flags_80f3))
     ADI         A,5
-    ANI         A,7
+    ANI         A,111b
     MOV         D,A
     CALL        voice_damp_voice_d_734d
     LDAW        (V_OFFSET(voice_load_solo_flags_80f3))
@@ -17435,7 +17435,7 @@ _voice_loop_76dd:
     MOV         A,MKL
     PUSH        V
 ; Mask all interrupts.
-    ORI         MKL,0FFh
+    ORI         MKL,11111111b
 
     LDED        (voice_load_lfo_pointer_80d7)
     DMOV        EA,DE
@@ -17478,7 +17478,7 @@ _voice_already_line_paired_772a:
     JR          _select_line_params_7730
 
 _toggle_line_paired_flag_772e:
-    XRI         A,80h
+    XRI         A,10000000b
 
 _select_line_params_7730:
     BIT         0,(V_OFFSET(voice_number_80d3))
@@ -17584,7 +17584,7 @@ _channel_loop_7795:
 ; Increment A.
 ; Return if A == 4.
     INR         A
-    ONI         A,00000100b
+    ONI         A,100b
     JR          _channel_loop_7795
 
     RET
@@ -17632,7 +17632,7 @@ _set_tone_mix_flags_77b5:
 ; Save interrupt mask state, and mask interrupts.
     MOV         A,MKL
     PUSH        V
-    ORI         MKL,0FFh
+    ORI         MKL,11111111b
 
 _voice_loop_77c5:
     BIT         0,(V_OFFSET(voice_bitmask_80d4))
@@ -17640,11 +17640,11 @@ _voice_loop_77c5:
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
     XRA         A,C
-    ONI         A,2
+    ONI         A,10b
     JRE         _move_to_next_voice_77f6
 
     DW 00AFh   ;    LDAX        (HL+VOICE_INFO_8640_0_VOICE_NUMBER)
-    ANI         A,3
+    ANI         A,11b
     EQI         A,0
     JR          _update_tone_mix_flag_77ee
 
@@ -17698,7 +17698,7 @@ voice_set_tone_mix_level_offset_780b:
 ; Save interrupt mask state, and mask interrupts.
     MOV         A,MKL
     PUSH        V
-    ORI         MKL,0FFh
+    ORI         MKL,11111111b
 
 _voice_loop_7819:
     BIT         0,(V_OFFSET(voice_bitmask_80d4))
@@ -17749,7 +17749,7 @@ voice_porta_glide_group_to_new_note_7842:
 ; Save MKL, mask interrupts.
     MOV         A,MKL
     PUSH        V
-    ORI         MKL,0FFh
+    ORI         MKL,11111111b
     MOV         A,D
 
     CALL        voice_get_pointer_to_voice_data_for_voice_number_7cf8
@@ -17975,7 +17975,7 @@ _voice_loop_7943:
     CALL        voice_set_portamento_flag_79be
 
     DW 00AFh   ;    LDAX        (HL+VOICE_INFO_8640_0_VOICE_NUMBER)
-    OFFI        A,1
+    OFFI        A,1b
     JR          _enable_interrupts_and_move_to_next_voice_795c
 
 ; Even voice: if line-paired, also update the partner voice.
@@ -18053,7 +18053,7 @@ _voice_loop_7983:
 
 ; For an even voice, a line pair's lead, also set its partner.
     DW 00AFh   ;    LDAX        (HL+VOICE_INFO_8640_0_VOICE_NUMBER)
-    OFFI        A,1
+    OFFI        A,1b
     JR          _enable_irq_move_to_next_voice_799c
 
     LDAX        (HL+VOICE_INFO_8640_15_VOICE_FLAGS)
@@ -18156,10 +18156,10 @@ _bend_range_zero_79ec:
 tuning_apply_to_all_voices_79f0:
     DMOV        DE,EA
     MOV         A,D
-    ANI         D,7Fh
+    ANI         D,01111111b
     ANIW        (V_OFFSET(pitch_flags_80c8)),~FLAGS_80C8_MASTER_TUNE_NEGATIVE
 ; A holds EA bit 15: the sign.
-    OFFI        A,80h
+    OFFI        A,10000000b
     ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_MASTER_TUNE_NEGATIVE
     SDED        (upd933_data_master_tune_80ca)
 
@@ -18220,7 +18220,7 @@ timer_e1_irq_main_tick_7a3c:
     MOV         A,MKL
 ; Mask all interrupts.
     PUSH        V
-    ORI         MKL,0FFh
+    ORI         MKL,11111111b
 
     PUSH        EA
     PUSH        BC
@@ -18275,7 +18275,7 @@ _run_full_routine_7a5d:
     JR          _pitch_bend_wheel_inactive_7a9d
 
 ; Pitch bend wheel is active, value has changed from its initial value.
-    ORIW        (V_OFFSET(pitch_bend_wheel_off_centre_80fe)),1
+    ORIW        (V_OFFSET(pitch_bend_wheel_off_centre_80fe)),1b
     MOV         B,A
 ; Reset the incoming MIDI pitch bend value.
     MVI         A,0
@@ -18306,7 +18306,7 @@ _pitch_bend_wheel_inactive_7a9d:
     JR          _reset_pitch_bend_value_7aa5
 
 ; Clear the flag.
-    ANIW        (V_OFFSET(pitch_bend_wheel_off_centre_80fe)),0
+    ANIW        (V_OFFSET(pitch_bend_wheel_off_centre_80fe)),0b
     JRE         _wheel_smooth_and_send_midi_bend_7ac9
 
 _reset_pitch_bend_value_7aa5:
@@ -18627,19 +18627,19 @@ _lfo_delay_elapsed_7c2f:
 ; Bit 15 of the phase marks the second half-cycle. Advance the phase by the
 ; rate, but stop at the end of each half: 8000h for the first, a wrap to 0
 ; for the second, so each half-cycle starts exactly.
-    OFFI        D,80h
+    OFFI        D,10000000b
     JR          _lfo_phase_second_half_7c44
 
     DADD        EA,DE
     DMOV        DE,EA
-    OFFI        D,80h
+    OFFI        D,10000000b
     LXI         DE,8000h
     JR          _store_lfo_phase_7c4d
 
 _lfo_phase_second_half_7c44:
     DADD        EA,DE
     DMOV        DE,EA
-    ONI         D,80h
+    ONI         D,10000000b
     LXI         DE,0
 
 _store_lfo_phase_7c4d:
@@ -18684,12 +18684,12 @@ _lfo_wave_check_saw_down_7c76:
     BIT         FLAGS_80C8_LFO_NEGATIVE_BIT,(V_OFFSET(pitch_flags_80c8))
 
 _invert_lfo_value_7c7b:
-    XRI         C,0FFh
+    XRI         C,11111111b
     JR          _scale_lfo_value_7c8e
 
 _lfo_wave_triangle_7c7f:
     DMOV        DE,EA
-    ONI         D,80h
+    ONI         D,10000000b
     JR          _triangle_double_phase_7c8a
 
     LXI         EA,0ffffh
@@ -19024,7 +19024,7 @@ _clear_array_loop_7d97:
 ; =============================================================================
 set_counter_for_voice_d_7da7:
     MOV         A,D
-    ANI         A,7
+    ANI         A,111b
     MOV         B,A
     LXI         HL,voice_counters_array_80f5
     MVI         A,80h
@@ -19085,7 +19085,7 @@ _store_byte_7dd2:
     LDAW        (V_OFFSET(voice_counter_array_index_80fd))
     INR         A
     STAW        (V_OFFSET(voice_counter_array_index_80fd))
-    ONI         A,8
+    ONI         A,1000b
     JRE         _increment_counter_loop_7db9
 
     RET
