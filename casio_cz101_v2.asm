@@ -433,7 +433,7 @@ BUTTON_TONE_MIX                                 EQU 12h
 BUTTON_TONE_KEY_TRANSPOSE                       EQU 14h
 BUTTON_WRITE                                    EQU 16h
 BUTTON_MIDI                                     EQU 18h
-; The Memory Protect switch: down = protect on (MAME-verified).
+; The Memory Protect switch: down = protect on.
 BUTTON_MEMORY_PROTECT                           EQU 1Ah
 BUTTON_SELECT                                   EQU 1Ch
 BUTTON_PATCH_1                                  EQU 20h
@@ -573,8 +573,7 @@ CHANNEL_INFO_FLAGS_PORTA:                       EQU 1 << 1
 CHANNEL_INFO_FLAGS_TONE_MIX:                    EQU 1 << 0
 
 ; Per-channel vibrato LFO state at 8600h (channel_lfo_state_8600), 4 x 10h.
-; +2/+4/+6 are copied from the patch's LFO delay/rate/depth words on load
-; (MAME-verified).
+; +2/+4/+6 are copied from the patch's LFO delay/rate/depth words on load.
 LFO_STATE_8600_0_FLAGS:                         EQU 00h
 ; Set when the tick advances this LFO; an LFO not advanced since the last tick
 ; is reset by vibrato_lfo_reset_unstepped_6d0e (no voice uses it).
@@ -1776,7 +1775,7 @@ input_value_up_down_2025:
     CALL        ui_get_table_index_from_active_screen_2071
     TABLE
     JB
-    DW          input_up_down_waveform_2512         ; 0x0
+    DW          input_up_down_waveform_2512                ; 0x0
     DW          input_up_down_env_24ce
     DW          input_up_down_dcw1_key_follow_24e8
     DW          input_up_down_env_24ce
@@ -1784,23 +1783,23 @@ input_value_up_down_2025:
     DW          input_up_down_env_24ce
     DW          input_up_down_waveform_2512
     DW          input_up_down_env_24ce
-    DW          input_up_down_dcw2_key_follow_24eb  ; 0x8
+    DW          input_up_down_dcw2_key_follow_24eb         ; 0x8
     DW          input_up_down_env_24ce
     DW          input_up_down_dca2_key_follow_24e5
     DW          input_up_down_env_24ce
-    DW          input_up_down_vibrato_255d          ; 0xC
+    DW          input_up_down_vibrato_255d                 ; 0xC
     DW          input_up_down_octave_2548
     DW          input_up_down_detune_2526
     DW          return_4c35
-    DW          input_up_down_key_transpose_257c    ; 0x10
+    DW          input_up_down_key_transpose_257c           ; 0x10
     DW          input_up_down_bend_range_2571
     DW          return_4c35
     DW          input_up_down_portamento_2566
-    DW          return_4c35                         ; 0x14
+    DW          return_4c35                                ; 0x14
     DW          return_4c35
     DW          input_up_down_tone_mix_260c
     DW          input_up_down_midi_solo_mode_2622
-    DW          input_up_down_midi_2617       ; 0x18
+    DW          input_up_down_midi_2617                    ; 0x18
     DW          return_4c35
     DW          debug_mode_entry_25a2
     DW          return_4c35
@@ -9441,7 +9440,6 @@ _check_next_channel_4295:
 ; =============================================================================
 ; Tests whether a patch can be loaded: a modified (compare buffer) or
 ; non-cartridge index, or a cartridge index with a cartridge inserted.
-; MAME-verified both ways (preset 10h/12h available; 40h refused, no cart).
 ; A: Patch index, with flags.
 ; Returns:
 ; Skips on return if the patch can be loaded. Plain RET only for a cartridge
@@ -10707,22 +10705,38 @@ note_on_dispatch_47db:
     ANI         A,00011110b
     TABLE
     JB
-    DW          note_on_basic_mode_483a                            ; 0000: -
-    DW          note_on_tone_mix_4859                              ; 0001: TONE_MIX
-    DW          note_on_basic_porta_4881                           ; 0010: PORTA
-    DW          note_on_tone_mix_porta_4894                        ; 0011: PORTA+TONE_MIX
-    DW          note_on_solo_mode_48b4                             ; 0100: SOLO
-    DW          note_on_solo_mode_48b4                             ; 0101: SOLO+TONE_MIX
-    DW          note_on_solo_mode_porta_48d0                       ; 0110: SOLO+PORTA
-    DW          note_on_solo_mode_porta_48d0                       ; 0111: SOLO+PORTA+TONE_MIX
-    DW          note_on_basic_mode_steal_voice_4842                ; 1000: NOTE_HELD
-    DW          note_on_tone_mix_multiple_voices_4868              ; 1001: NOTE_HELD+TONE_MIX
-    DW          note_on_basic_porta_no_free_voices_488c            ; 1010: NOTE_HELD+PORTA
-    DW          note_on_mono_porta_multiple_voices_4896            ; 1011: NOTE_HELD+PORTA+TONE_MIX
-    DW          note_on_solo_mode_multiple_voices_48be             ; 1100: NOTE_HELD+SOLO
-    DW          note_on_solo_mode_multiple_voices_48be             ; 1101: NOTE_HELD+SOLO+TONE_MIX
-    DW          note_on_solo_mode_porta_multiple_voices_48d1       ; 1110: NOTE_HELD+SOLO+PORTA
-    DW          note_on_solo_mode_porta_multiple_voices_48d1       ; 1111: NOTE_HELD+SOLO+PORTA+TONE_MIX
+    ; 0000: -
+    DW          note_on_basic_mode_483a
+    ; 0001: TONE_MIX
+    DW          note_on_tone_mix_4859
+    ; 0010: PORTA
+    DW          note_on_basic_porta_4881
+    ; 0011: PORTA+TONE_MIX
+    DW          note_on_tone_mix_porta_4894
+    ; 0100: SOLO
+    DW          note_on_solo_mode_48b4
+    ; 0101: SOLO+TONE_MIX
+    DW          note_on_solo_mode_48b4
+    ; 0110: SOLO+PORTA
+    DW          note_on_solo_mode_porta_48d0
+    ; 0111: SOLO+PORTA+TONE_MIX
+    DW          note_on_solo_mode_porta_48d0
+    ; 1000: NOTE_HELD
+    DW          note_on_basic_mode_steal_voice_4842
+    ; 1001: NOTE_HELD+TONE_MIX
+    DW          note_on_tone_mix_multiple_voices_4868
+    ; 1010: NOTE_HELD+PORTA
+    DW          note_on_basic_porta_no_free_voices_488c
+    ; 1011: NOTE_HELD+PORTA+TONE_MIX
+    DW          note_on_mono_porta_multiple_voices_4896
+    ; 1100: NOTE_HELD+SOLO
+    DW          note_on_solo_mode_multiple_voices_48be
+    ; 1101: NOTE_HELD+SOLO+TONE_MIX
+    DW          note_on_solo_mode_multiple_voices_48be
+    ; 1110: NOTE_HELD+SOLO+PORTA
+    DW          note_on_solo_mode_porta_multiple_voices_48d1
+    ; 1111: NOTE_HELD+SOLO+PORTA+TONE_MIX
+    DW          note_on_solo_mode_porta_multiple_voices_48d1
 
 ; =============================================================================
 note_off_4800:
@@ -10756,22 +10770,38 @@ note_off_dispatch_4815:
     ANI         A,00011110b
     TABLE
     JB
-    DW          note_off_basic_mode_4849                         ; 0000: -
-    DW          returns_4871                                     ; 0001: TONE_MIX (no-op)
-    DW          note_off_basic_porta_on_4890                     ; 0010: PORTA
-    DW          returns_48a2                                     ; 0011: PORTA+TONE_MIX (no-op)
-    DW          returns_48c4                                     ; 0100: SOLO (no-op)
-    DW          returns_48c4                                     ; 0101: SOLO+TONE_MIX (no-op)
-    DW          returns_48d3                                     ; 0110: SOLO+PORTA (no-op)
-    DW          returns_48d3                                     ; 0111: SOLO+PORTA+TONE_MIX (no-op)
-    DW          note_off_multiple_voices_4858                    ; 1000: NOTE_HELD
-    DW          note_off_tone_mix_multiple_voices_4872           ; 1001: NOTE_HELD+TONE_MIX
-    DW          note_off_porta_multiple_voices_4892              ; 1010: NOTE_HELD+PORTA
-    DW          note_off_mono_porta_multiple_voices_48a3         ; 1011: NOTE_HELD+PORTA+TONE_MIX
-    DW          note_off_solo_mode_multiple_voices_48c5          ; 1100: NOTE_HELD+SOLO
-    DW          note_off_solo_mode_multiple_voices_48c5          ; 1101: NOTE_HELD+SOLO+TONE_MIX
-    DW          note_off_solo_mode_porta_multiple_voices_48d4    ; 1110: NOTE_HELD+SOLO+PORTA
-    DW          note_off_solo_mode_porta_multiple_voices_48d4    ; 1111: NOTE_HELD+SOLO+PORTA+TONE_MIX
+    ; 0000: -
+    DW          note_off_basic_mode_4849
+    ; 0001: TONE_MIX (no-op)
+    DW          returns_4871
+    ; 0010: PORTA
+    DW          note_off_basic_porta_on_4890
+    ; 0011: PORTA+TONE_MIX (no-op)
+    DW          returns_48a2
+    ; 0100: SOLO (no-op)
+    DW          returns_48c4
+    ; 0101: SOLO+TONE_MIX (no-op)
+    DW          returns_48c4
+    ; 0110: SOLO+PORTA (no-op)
+    DW          returns_48d3
+    ; 0111: SOLO+PORTA+TONE_MIX (no-op)
+    DW          returns_48d3
+    ; 1000: NOTE_HELD
+    DW          note_off_multiple_voices_4858
+    ; 1001: NOTE_HELD+TONE_MIX
+    DW          note_off_tone_mix_multiple_voices_4872
+    ; 1010: NOTE_HELD+PORTA
+    DW          note_off_porta_multiple_voices_4892
+    ; 1011: NOTE_HELD+PORTA+TONE_MIX
+    DW          note_off_mono_porta_multiple_voices_48a3
+    ; 1100: NOTE_HELD+SOLO
+    DW          note_off_solo_mode_multiple_voices_48c5
+    ; 1101: NOTE_HELD+SOLO+TONE_MIX
+    DW          note_off_solo_mode_multiple_voices_48c5
+    ; 1110: NOTE_HELD+SOLO+PORTA
+    DW          note_off_solo_mode_porta_multiple_voices_48d4
+    ; 1111: NOTE_HELD+SOLO+PORTA+TONE_MIX
+    DW          note_off_solo_mode_porta_multiple_voices_48d4
 
 ; =============================================================================
 ; A:  Channel flags shifted.
@@ -11342,7 +11372,8 @@ _check_next_voice_49e0:
 _note_found_49e9:
 ; Temporarily store A in L.
     MOV         L,A
-    LDAX        (DE+VOICE_NOTE_ORIGIN_OFFSET-1)  ; Origin of the match (DE is one past it).
+    ; Origin of the match (DE is one past it).
+    LDAX        (DE+VOICE_NOTE_ORIGIN_OFFSET-1)
     NEAW        (V_OFFSET(current_note_event_origin_8015))
     JR          _exit_49f2
 
@@ -15505,7 +15536,7 @@ _check_tone_mix_partner_6e2e:
     JR          _wait_if_partner_active_6e4c
 
 ; Reached when the IRQ voice is a tone-B voice (2, 3 or 7): its tone-mix
-; partner, a tone-A voice, is the group lead. MAME-verified.
+; partner, a tone-A voice, is the group lead.
 _tone_mix_partner_is_main_voice_6e48:
     SHLD        (pointer_to_voice_group_lead_80e1)
 
@@ -16664,7 +16695,7 @@ note_off_release_voice_d_736b:
 
 ; =============================================================================
 ; End the note on voice D's group: release (FLAGS_80C9_DAMP clear) or fast damp
-; (set). Falls into voice_end_envelopes_bitmask_7376. MAME-verified.
+; (set). Falls into voice_end_envelopes_bitmask_7376.
 ; =============================================================================
 voice_end_envelopes_voice_d_736e:
     MVIW        (V_OFFSET(voice_bitmask_80d4)),1
@@ -16744,7 +16775,6 @@ _advance_loop_73b3:
 ; =============================================================================
 ; Solo/Tone Mix note-off: +13 b6 = finish the glide on the next tick (the tick
 ; loop's ONI D,40h jumps to _glide_finished_7bab); b4 is never read.
-; MAME-verified.
 ; HL: Voice data (0x8640[voice])
 ; =============================================================================
 voice_end_glide_if_solo_tone_mix_73c7:
@@ -17655,7 +17685,7 @@ voice_set_tone_mix_for_group_77a0:
 
 ; =============================================================================
 ; Unless D == 6: clear the tone-B DCA level offset (+25) and the +15 TONE_MIX
-; flag on all voices. MAME-verified.
+; flag on all voices.
 ; =============================================================================
 voice_disable_tone_mix_77aa:
     MOV         A,D
@@ -17737,7 +17767,7 @@ _move_to_next_voice_77f6:
 ; =============================================================================
 ; A: DCA level offset for tone-B voices {2,3,6,7} and their line pairs (+25;
 ; subtracted from each DCA step level by upd933_write_dca_env_step_71dc). Tone
-; Mix balance; 0 = off. MAME-verified.
+; Mix balance; 0 = off.
 ; =============================================================================
 voice_set_tone_mix_level_offset_780b:
     MOV         C,A
@@ -17788,7 +17818,7 @@ _move_to_next_voice_782d:
 
 ; =============================================================================
 ; Legato portamento: re-targets the glide of the voice and its partners to E
-; (no envelope retrigger). MAME-verified.
+; (no envelope retrigger).
 ; D: Voice index.
 ; E: uPD933 note.
 ; =============================================================================
@@ -18708,8 +18738,8 @@ _store_lfo_phase_7c4d:
 
 ; @NOTE: The square wave is unipolar: 0 in the first half-cycle, full scale
 ; in the second, with the sign flag cleared, so it only ever raises the
-; pitch. MAME-verified: a voice's sent pitch alternates base / base + depth,
-; where triangle swings both ways around the same base.
+; pitch: a voice's sent pitch alternates base / base + depth, where triangle
+; swings both ways around the same base.
     MVI         C,0
     BIT         FLAGS_80C8_LFO_NEGATIVE_BIT,(V_OFFSET(pitch_flags_80c8))
     JRE         _scale_lfo_value_7c8e
