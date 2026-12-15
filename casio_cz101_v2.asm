@@ -218,10 +218,20 @@ pointer_to_voice_group_lead_80e1:               EQU 80e1h
 ; DCA IRQ: voice that raised the IRQ (receives upd933_data_dca_step_mute_6ecb if
 ; the group isn't restarted).
 pointer_to_dca_irq_voice_80e3:                  EQU 80e3h
+
 ; b0-2: line-pair / tone-mix / tone-mix line-pair partners present
 ; (upd933_start_note_on_voice_group_6f5f); b3: note start deferred to the DCA
 ; IRQ.
+FLAGS_80E5_LINE_PAIR_BIT:                       EQU 0
+FLAGS_80E5_LINE_PAIR:                           EQU 1 << 0
+FLAGS_80E5_TONE_MIX_BIT:                        EQU 1
+FLAGS_80E5_TONE_MIX:                            EQU 1 << 1
+FLAGS_80E5_TONE_MIX_LINE_PAIR_BIT:              EQU 2
+FLAGS_80E5_TONE_MIX_LINE_PAIR:                  EQU 1 << 2
+FLAGS_80E5_START_DEFERRED_BIT:                  EQU 3
+FLAGS_80E5_START_DEFERRED:                      EQU 1 << 3
 voice_group_flags_80e5:                         EQU 80e5h
+
 ; Patch load: b0 = odd voices use Line 2 params, b1 = even voices (Line 2 -> 3,
 ; Line 1+2 -> 2).
 voice_load_line_2_select_80e6:                  EQU 80e6h
@@ -251,6 +261,7 @@ voice_counter_array_index_80fd:                 EQU 80fdh
 ; Bit 0: wheel was off its rest position last tick (one final recompute when it
 ; returns).
 pitch_bend_wheel_off_centre_80fe:               EQU 80feh
+
 channel_info_0_8100:                            EQU 8100h
 channel_info_1_810b:                            EQU 810bh
 channel_info_2_8116:                            EQU 8116h
@@ -373,11 +384,16 @@ MKL_MKE1:                                       EQU 1 << 6
 MKL_MKEIN:                                      EQU 1 << 7
 
 MKH_MKAD:                                       EQU 1
+MKH_MKSR:                                       EQU 1 << 1
+MKH_MKST:                                       EQU 1 << 2
 
 PATCH_FLAGS_MODIFIED:                           EQU 1 << 7
 PATCH_FLAGS_CARTRIDGE:                          EQU 1 << 6
 PATCH_FLAGS_INTERNAL:                           EQU 1 << 5
 PATCH_FLAGS_PRESET:                             EQU 1 << 4
+; Bits 0-3 are the patch number (0-15). Bit 3 selects the upper bank, 9-16,
+; which the Select button toggles and the Select LED shows.
+PATCH_FLAGS_SELECT:                             EQU 1 << 3
 
 FLAGS_8037_VALUE_REPEAT:                        EQU 1 << 7
 FLAGS_8037_TUNE_REPEAT:                         EQU 1 << 6
@@ -417,6 +433,8 @@ BUTTON_TONE_MIX                                 EQU 12h
 BUTTON_TONE_KEY_TRANSPOSE                       EQU 14h
 BUTTON_WRITE                                    EQU 16h
 BUTTON_MIDI                                     EQU 18h
+; The Memory Protect switch: down = protect on (MAME-verified).
+BUTTON_MEMORY_PROTECT                           EQU 1Ah
 BUTTON_SELECT                                   EQU 1Ch
 BUTTON_PATCH_1                                  EQU 20h
 BUTTON_PATCH_2                                  EQU 22h
@@ -466,8 +484,14 @@ PATCH_PFLAG_LINE_SELECT_1:                      EQU 0
 PATCH_PFLAG_LINE_SELECT_2:                      EQU 1
 PATCH_PFLAG_LINE_SELECT_1_1:                    EQU 2
 PATCH_PFLAG_LINE_SELECT_1_2:                    EQU 3
+; Set for 1+1' and 1+2': each note takes a pair of voices.
+PATCH_PFLAG_LINE_SELECT_PAIRED_BIT:             EQU 1
+PATCH_PFLAG_LINE_SELECT_PAIRED:                 EQU 1 << 1
 
 PATCH_PFLAG_OCTAVE_MASK:                        EQU 0Ch
+; Octave: neither bit = 0, UP = +1, DOWN = -1.
+PATCH_PFLAG_OCTAVE_UP:                          EQU 1 << 2
+PATCH_PFLAG_OCTAVE_DOWN:                        EQU 1 << 3
 
 ; Line Select Values.
 ; 0b00: Line 1.
@@ -553,7 +577,7 @@ CHANNEL_INFO_FLAGS_TONE_MIX:                    EQU 1 << 0
 ; (MAME-verified).
 LFO_STATE_8600_0_FLAGS:                         EQU 00h
 ; Set when the tick advances this LFO; an LFO not advanced since the last tick
-; is reset by voice_resets_8600_array_6d0e (no voice uses it).
+; is reset by vibrato_lfo_reset_unstepped_6d0e (no voice uses it).
 LFO_STATE_8600_0_STEPPED:                       EQU 10b
 ; Copy of FLAGS_80C8_LFO_NEGATIVE: the LFO output is in its negative half.
 LFO_STATE_8600_0_LFO_NEGATIVE:                  EQU 1
@@ -1097,7 +1121,7 @@ subtract_de_from_ea_clamp_at_0_024b:
     LXI         EA,0
     RET
 
-; Unreachable code?
+; Unreachable.
     DB          60h
     DB          025h
     DB          074h
@@ -1155,7 +1179,10 @@ subtract_de_from_ea_clamp_at_0_024b:
 
 ; =============================================================================
 ; Very similar to vibrato update routines.
-; Does this scale an 8-bit value into a 16-bit fixed point value?
+; Decodes A as a small floating-point value into 16 bits: bits 0-3 are the
+; mantissa, bits 4-6 the exponent. With exponent 0 the result is the mantissa
+; itself. Otherwise the mantissa gets a leading 1 and is shifted left
+; (exponent - 1) times, shifting in 1 bits: an exponential curve.
 ; A:  100 - portamento_time
 ; Returns:
 ; BC: The calculated frequency increment.
@@ -1187,7 +1214,7 @@ _exit_02a6:
     MOV         B,A
     RET
 
-; Unreachable code?
+; Unreachable.
     DB          0B2h
     DB          01Ch
     DB          00Ah
@@ -1459,6 +1486,7 @@ pitch_bend_curve_03a9:
     DW          0199h
     DW          01C2h
     DW          01EBh
+
 ; 61-entry key-scaling curve, 0 -> 7Fh, indexed by (target note - 1Dh)
 ; clamped to 0-3Ch and multiplied by the patch's DCA/DCW key follow
 ; (porta_calc_glide_increment_7103 tail, giving voice +26/+27).
@@ -1524,6 +1552,7 @@ key_follow_scaling_curve_03c1:
     DB          071h
     DB          078h
     DB          07Fh
+
 ; Unused: 61-entry linear ramp 0-7Fh. No absolute reference, and the reader
 ; of key_follow_scaling_curve_03c1 clamps its index to 3Ch, so it never
 ; reaches this far.
@@ -1714,7 +1743,7 @@ input_master_tune_down_2004:
 
 ; =============================================================================
 input_master_tune_2007:
-    ANIW        (V_OFFSET(ui_flags_8037)),00111111b
+    ANIW        (V_OFFSET(ui_flags_8037)),(~(FLAGS_8037_VALUE_REPEAT | FLAGS_8037_TUNE_REPEAT) & 0FFh)
     ORIW        (V_OFFSET(ui_flags_8037)),FLAGS_8037_TUNE_REPEAT
 
 ; Skips on return if button inactive.
@@ -1726,7 +1755,7 @@ _is_tune_up_button_active_2014:
 ; Skips on return if button inactive.
     CALL        button_check_tune_up_501b
 
-; If both master tune buttons active, reset?
+; Both master tune buttons held: reset master tune to the centre (40h).
     JMP         input_master_tune_both_active_2592
     CALL        input_master_tune_inactive_2587
     RET
@@ -2087,7 +2116,8 @@ init_button_inactive_21f4:
     CALL        set_current_ui_screen_or_cancel_2be8
     DB          UI_SCREEN_DCW1_ENV
 
-; Reset selected env sustain point??
+; Select step 0 of the DCW1 envelope, and load its end step and data
+; pointer.
 _select_dcw1_env_21f8:
     MVIW        (V_OFFSET(env_currently_selected_step_8039)),0
     LXI         DE,patch_buffer_edit_8300
@@ -2352,7 +2382,7 @@ input_octave_237d:
 ; Clear these two bits to reset the octave shift setting.
     LXI         DE,patch_buffer_edit_8300 + PATCH_PFLAG
     DW 00ABh   ;    LDAX        (DE+00h)
-    ANI         A,11110011b
+    ANI         A,(~PATCH_PFLAG_OCTAVE_MASK & 0FFh)
     DW 00BBh   ;    STAX        (DE+00h)
     CALL        patch_value_modified_update_voices_live_52ed
     JR          _set_cursor_index_and_print_ui_2396
@@ -2686,7 +2716,7 @@ input_up_down_held_dcw2_key_follow_24fc:
     MVI         A,1Ah
 
 ; =============================================================================
-; A = Button hold timer reset value.
+; A: Button hold timer reset value.
 ; =============================================================================
 release_int1_mask_pop_call_bc_2502:
     CALL        input_reset_btn_hold_unmask_intt1_reset_ft1_2cdd
@@ -2737,7 +2767,7 @@ _reset_hold_and_update_detune_253a:
     RET
 
     ANIW        (V_OFFSET(ui_flags_8037)),11111110b
-    ORI         MKL,04h
+    ORI         MKL,MKL_MKT1
     RET
 
 ; =============================================================================
@@ -2839,6 +2869,12 @@ input_master_tune_both_active_2592:
 ;  of the cart to $8800-8fff and then call $8810.
 ;  This works even when the normal "cart detect" signal isn't present.
 ;  (Note that this will wipe out all patches saved to the internal RAM.)
+;
+; Reached from the Value up/down table on UI_SCREEN_WRITE_SAVE_SELECT_MEMORY,
+; with Write held. Without the debug header this is the ordinary whole-memory
+; Save/Load: Down (Save) copies internal RAM (8800-8FFF) to the cartridge, Up
+; (Load) copies the cartridge into internal RAM, then the current patch is
+; reloaded and SAVE OK / LOAD OK printed. The debug path is taken on Load only.
 ; =============================================================================
 debug_mode_entry_25a2:
 ; Exit if 'Write' button not pressed.
@@ -3166,7 +3202,7 @@ _encode_keep_resonance_270e:
     CALL        edit_waveform_encode_mfw_data_keep_resonance_272a
     JR          _redraw_waveform_2716
 
-; Unreachable?
+; Unreachable.
     DCR         C
 
 _encode_waveform_2713:
@@ -3336,8 +3372,11 @@ ui_detune_modified_exit_27d6:
     RET
 
 ; =============================================================================
-; Returns B = detune octave, C = detune note, from PATCH_DETUNE_NOTES (=
-; octave*12 + note). DE: edit buffer.
+; Splits PATCH_DETUNE_NOTES (octave * 12 + note) into octave and note.
+; DE: Edit buffer.
+; Returns:
+; B:  Detune octave.
+; C:  Detune note.
 ; =============================================================================
 ui_detune_split_octave_note_27dd:
     LDAX        (DE+PATCH_DETUNE_NOTES)
@@ -3351,7 +3390,10 @@ ui_detune_split_octave_note_27dd:
     RET
 
 ; =============================================================================
-; PATCH_DETUNE_NOTES = B*12 + C (B = octave, C = note). DE: edit buffer.
+; Stores PATCH_DETUNE_NOTES = B * 12 + C.
+; B:  Detune octave.
+; C:  Detune note.
+; DE: Edit buffer.
 ; =============================================================================
 ui_detune_join_octave_note_27eb:
     MVI         A,0Ch
@@ -3490,17 +3532,18 @@ input_octave_288f:
     LXI         DE,patch_buffer_edit_8300
     DW 00ABh   ;    LDAX        (DE+PATCH_PFLAG)
 
-    OFFI        A,100b
+    OFFI        A,PATCH_PFLAG_OCTAVE_UP
     JR          _value_is_positive_28a1
 
-    OFFI        A,1000b
+    OFFI        A,PATCH_PFLAG_OCTAVE_DOWN
     JR          _value_is_negative_28a7
 
-    MVI         B,8
+; Octave 0: down gives -1, up gives +1.
+    MVI         B,PATCH_PFLAG_OCTAVE_DOWN
 ; Test whether down button pressed.
 ; Skip if bit set.
     BIT         UI_FLAGS_BIT_VALUE_DOWN,(V_OFFSET(ui_flags_8038))
-    MVI         B,4
+    MVI         B,PATCH_PFLAG_OCTAVE_UP
 
     JR          _store_value_28ad
 
@@ -3521,7 +3564,7 @@ _value_is_negative_28a7:
     MVI         B,0
 
 _store_value_28ad:
-    ANI         A,11110011b
+    ANI         A,(~PATCH_PFLAG_OCTAVE_MASK & 0FFh)
     ORA         A,B
     DW 00BBh   ;    STAX        (DE+PATCH_PFLAG)
 
@@ -3602,8 +3645,12 @@ master_tune_get_key_transpose_offset_290e:
     RET
 
 ; =============================================================================
-; EA = EA + DE, both sign-magnitude (bit 15 = negative). Positive overflow
+; Adds DE to EA, both sign-magnitude (bit 15 = negative). Positive overflow
 ; saturates at 7FFFh. Used to combine master tune and key transpose.
+; EA: First operand.
+; DE: Second operand.
+; Returns:
+; EA: The sum.
 ; =============================================================================
 signed_add_de_to_ea_2917:
     MOV         A,EAH
@@ -3736,9 +3783,9 @@ _inc_dec_level_2993:
     STAW        (V_OFFSET(tone_mix_level_8006))
 
 ; =============================================================================
-; A = tone mix level (1-9). Derives the second-tone attenuation
-; (tone_mix_level_attenuation_8005), redraws the screen and reloads the Tone Mix
-; voices.
+; Derives the second-tone attenuation (tone_mix_level_attenuation_8005) from
+; the Tone Mix level, redraws the screen and reloads the Tone Mix voices.
+; A: Tone Mix level (1-9).
 ; =============================================================================
 tone_mix_level_update_2998:
     LXI         HL,tone_mix_level_to_attenuation_29ae
@@ -4020,8 +4067,8 @@ prints_wave_range_key_follow_2ad4:
     LXI         DE,str_wave_range
 
 ; =============================================================================
-; Shared tail: expects the key follow value (0-9) PUSHed by the caller and DE =
-; line-2 range string.
+; Key follow value (0-9) is popped from the stack.
+; DE: Line-2 range string.
 ; =============================================================================
 ui_print_key_follow_screen_2ad8:
     LXI         HL,str_key_follow
@@ -4038,12 +4085,11 @@ ui_detune_2ae6:
     CALL        lcd_clear_buffer_and_copy_2_lines_53de
     LXI         DE,patch_buffer_edit_8300
 
-; Check detune polarity?
+; If the detune polarity is negative, print '-'.
     LDAX        (DE+PATCH_DETUNE_POLARITY)
     ONI         A,1
     JR          _print_detune_notes_2af9
 
-; Print '-' symbol?
     MVI         C,'-'
     CALL        lcd_print_number_cursor_position_0_542b
 
@@ -4052,7 +4098,8 @@ _print_detune_notes_2af9:
     LDAX        (DE+PATCH_DETUNE_NOTES)
     ANI         A,01111111b
 
-; Divide by 12 to get the octave?
+; PATCH_DETUNE_NOTES = octave * 12 + note. DIV leaves the octave in EA and
+; the note in A: the note prints at position 2, the octave at position 1.
     LXI         EA,0
     MOV         EAL,A
     MVI         A,12
@@ -4091,10 +4138,10 @@ ui_octave_range_2b2e:
     DW 00ABh   ;    LDAX        (DE+PATCH_PFLAG)
 
 ; Mask these two bits, which indicate the polarity of the octave setting.
-    ANI         A,00001100b
+    ANI         A,PATCH_PFLAG_OCTAVE_MASK
 
 ; This bit indicates whether the value is negative.
-    ONI         A,00001000b                         ; Skip if A & ? != 0.
+    ONI         A,PATCH_PFLAG_OCTAVE_DOWN
     JR          _value_is_positive_2b42
 
     LXI         BC,"1-"
@@ -4129,10 +4176,13 @@ ui_print_vibrato_info_2b51:
 ; after it are NOPs. Fall-through gives 31h ('1'), _print_lfo_wave_2_2b67
 ; 32h, _print_lfo_wave_3_2b69 33h and _print_lfo_wave_4_2b6b 34h.
     MVI         A,031h
+
 _print_lfo_wave_2_2b67:
     MVI         A,32h
+
 _print_lfo_wave_3_2b69:
     MVI         A,033h
+
 _print_lfo_wave_4_2b6b:
     MVI         A,034h
     MOV         C,A
@@ -4322,12 +4372,10 @@ _waveform_1_2c32:
 
 ; =============================================================================
 ; Gets the waveform number from the MFW data.
-
-; Arguments:
-; A: Masked waveform number (0-7).
+; A:  Masked waveform number (0-7).
 ; DE: Patch MFW Data (DCO Waveform 1+2)
 ; Returns:
-; A: Waveform number.
+; A:  Waveform number.
 ; =============================================================================
 ui_waveform_get_wave_number_from_mfw_data_2c3d:
 ; Look up the value in this table based on the masked waveform.
@@ -4441,8 +4489,8 @@ ui_increment_decrement_max_12_2c80:
     MVI         B,12
 
 ; =============================================================================
-; A = Value to increment/decrement.
-; B = Maximum value.
+; A: Value to increment/decrement.
+; B: Maximum value.
 ; =============================================================================
 increment_decrement_value_2c82:
     BIT         UI_FLAGS_BIT_VALUE_DOWN,(V_OFFSET(ui_flags_8038))
@@ -4463,7 +4511,7 @@ _increment_value_2c8a:
 ; =============================================================================
 ; Returns:
 ; HL: Pointer to the currently selected envelope data.
-; B:  The offset to the currently selected step's data?
+; B:  Byte offset of the selected step's data (step * 2: rate, then level).
 ; =============================================================================
 get_ptr_to_currently_selected_env_step_data_2c90:
     PUSH        V
@@ -4491,12 +4539,13 @@ check_if_ui_screen_is_env_2c9c:
     RETS
 
 ; =============================================================================
-; HL = env step-1 rate. For steps 0..end-1: rate bit 7 = 1 if the step's level
-; is below the previous level (uPD933 'direction down'); only the first
-; sustain flag (level bit 7) is kept. Also masks the end-step byte to 0-7.
+; For steps 0..end-1: rate bit 7 = 1 if the step's level is below the previous
+; level (uPD933 'direction down'); only the first sustain flag (level bit 7) is
+; kept. Also masks the end-step byte to 0-7.
 ; @NOTE: the end step itself is not touched, so editing its rate clears its
 ; bit 7 (INIT data has it set). Harmless: the DCA/DCW/DCO step writers force
 ; the end step's direction to down (ORI 80h) before sending it.
+; HL: Pointer to the envelope's step 1 rate.
 ; =============================================================================
 ui_env_update_step_direction_and_sustain_flags_2ca7:
     ANIW        (V_OFFSET(ui_flags_8038)),~UI_FLAGS_SUSTAIN_SEEN
@@ -4565,9 +4614,12 @@ input_reset_btn_hold_unmask_intt1_reset_ft1_2cdd:
     RET
 
 ; =============================================================================
-; A = value. Returns EA = pseudo-exponential word: 4-bit mantissa (with
-; implicit 1) shifted left by (A>>4)-1, low bits filled with 1s.
-; A < 10h returns A unchanged. Preserves A, BC.
+; Converts a value to a pseudo-exponential word: the 4-bit mantissa (with an
+; implicit 1) shifted left by (A >> 4) - 1, low bits filled with 1s. A value
+; below 10h is returned unchanged. Preserves A, BC.
+; A:  Value.
+; Returns:
+; EA: The exponential word.
 ; =============================================================================
 vibrato_value_to_exponential_word_2ced:
     PUSH        BC
@@ -4607,7 +4659,6 @@ _exit_2d0e:
     JRE         pop_va_bc_ret_2d36
 
 ; =============================================================================
-; Arguments:
 ; A:  Number to convert.
 ;
 ; Returns:
@@ -4641,7 +4692,7 @@ lcd_convert_2_digit_number_to_ascii_2d12:
     POP         EA
     RET
 
-; Unreachable code?
+; Unreachable.
     DB          0B1h
     DB          0B0h
     DB          01Ah
@@ -4663,7 +4714,7 @@ lcd_convert_2_digit_number_to_ascii_2d12:
 pop_va_bc_ret_2d36:
     JR          pop_va_bc_ret_2d47
 
-; Unreachable code?
+; Unreachable.
     DB          0B1h
     DB          0B0h
     DB          01Ah
@@ -4687,7 +4738,7 @@ pop_va_bc_ret_2d47:
     POP         BC
     RET
 
-; Unreachable code?
+; Unreachable.
     DB          0B0h
     DB          008h
     DB          040h
@@ -4803,8 +4854,7 @@ ui_env_convert_rate_to_0_99_range_2da7:
     ONIW        (V_OFFSET(ui_flags_8038)),(UI_FLAGS_ENV_DCA | UI_FLAGS_ENV_DCW)
     JR          _env_is_dco_2dc6
 
-; Test if env is DCA.
-; Subtract 8 if DCW?
+; Subtract 8 for DCW (skipped for DCA).
     BIT         UI_FLAGS_ENV_DCA_BIT,(V_OFFSET(ui_flags_8038))
     SUI         A,8
     NEI         A,0
@@ -5205,7 +5255,8 @@ midi_get_incoming_data_3048:
     ONIW        (V_OFFSET(midi_sysex_rx_active_805f)),1     ; Skip if A & (V.wa) != 0.
     RETS
 
-; Reset SysEx timeout counters?
+; A byte arrived during SysEx: restart the receive timeout that
+; timer_0_irq_40e0 counts down.
     MVIW        (V_OFFSET(midi_sysex_rx_timeout_flag_8062)),0
     MVIW        (V_OFFSET(midi_sysex_rx_timeout_counter_2_8060)),0
     MVIW        (V_OFFSET(midi_sysex_rx_timeout_counter_1_8061)),010h
@@ -5222,7 +5273,7 @@ _rx_buffer_empty_3065:
     ONIW        (V_OFFSET(midi_sysex_rx_timeout_flag_8062)),1   ; Skip if flag set.
     JR          _sysex_hasnt_timed_out_3072
 
-; Timer elapsed. End SysEx processing?
+; Timed out: abandon the SysEx message.
     CALL        midi_sysex_set_inactive_and_reset_30fd
     RET
 
@@ -5414,7 +5465,7 @@ midi_process_message_data_3102:
     DCRW        (V_OFFSET(midi_incoming_data_index_flag_805b))
     JR          _store_first_incoming_byte_3126
 
-; This appears to re-process the command message?
+; Re-process the stored command message.
 ; If the incoming MIDI command expected a second byte, and the first has
 ; already been stored, the control flow will end up here.
 ; Reprocessing the MIDI command will set the flag again, and the second byte
@@ -5535,9 +5586,8 @@ midi_process_note_on_3180:
     LDAW        (V_OFFSET(midi_incoming_data_first_byte_805d))
     CALL        midi_process_note_on_off_validate_note_318f
 
-; Set the MSB of the note number?
-; Is this a flag to indicate NOTE ON?
-    ORI         A,10000000b
+; Tag the note as a note on.
+    ORI         A,KEYBOARD_NOTE_ON
     MOV         E,A
     JRE         midi_process_note_on_off_3172
 
@@ -5764,7 +5814,9 @@ midi_process_cc_vibrato_on_off_3267:
     EQAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))  ; Skip if equal.
     JR          _incoming_vibrato_on_voice_not_selected_3279
 
-; @NOTE: Turns vibrato on?
+; The selected channel: clear its vibrato flag, then toggle it as the
+; Vibrato button does, so it turns on if the patch's LFO depth is nonzero.
+; ignore_sending_vibrato_enable_cc_8023 stops the CC being echoed.
     CALL        voice_update_vibrato_4db0
     RET
 
@@ -5854,9 +5906,10 @@ midi_process_prog_change_32d5:
     NEI         A,60h                              ; Skip if A !== 60h.
     RET
 
-; In the case it's too low, clamp at 16?
+; Bits 5-6 map straight onto the memory flags: 20h Internal, 40h Cartridge.
+; 00h (programs 00h-1Fh; bit 4 is dropped) means a preset.
     NEI         A,0
-    MVI         A,010h
+    MVI         A,PATCH_FLAGS_PRESET
 
 ; Recombine the upper+lower parts of the patch number.
     ORA         A,B
@@ -6129,11 +6182,10 @@ _transpose_negative_33f2:
 ; =============================================================================
 midi_sysex_tone_mix_33fe:
     POP         V
-    ONI         A,40h  ; Skip if A & ? != 0.
+    ONI         A,40h  ; Skip if bit 6 is set: Tone Mix on.
     JR          midi_sysex_tone_mix_off_341e
 
-; Disable solo mode.
-; Enable tone mix?
+; Disable Solo mode, and enable Tone Mix.
     ANIW        (V_OFFSET(perf_mode_flags_8031)),~FLAGS_8031_SOLO_MODE
     ORIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
 
@@ -6153,7 +6205,7 @@ midi_sysex_tone_mix_33fe:
 ; SysEx Tone Mix with data bit 6 clear: turn Tone Mix off (if on) and reload the
 ; normal patch.
 midi_sysex_tone_mix_off_341e:
-; Skip if A & ? != 0.
+; Return unless Tone Mix is on.
     ONIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
     JRE         midi_sysex_end_336a
 
@@ -6228,14 +6280,14 @@ midi_sysex_remote_programming_receive_3465:
     CALL        button_check_protect_5003
     JRE         _exit_memory_protected_34a3
 
-; Is the incoming byte 60, specifying the edit buffer?
+; Byte 60h selects the edit buffer.
     POP         V
     NEI         A,60h
     JRE         _edit_buffer_selected_349e
 
     MOV         B,A
 ; Mask the bits in the patch index indicating cartridge, and internal.
-    ANI         A,60h
+    ANI         A,(PATCH_FLAGS_CARTRIDGE | PATCH_FLAGS_INTERNAL)
 ; If nothing is selected, exit.
     NEI         A,0
     JMP         midi_sysex_end_336a
@@ -6642,12 +6694,14 @@ midi_get_midi_channel_3683:
     RET
 
 ; =============================================================================
-; A: Patch index?
+; Sends a program change, unless program changes are disabled or the patch
+; index is marked PATCH_FLAGS_MODIFIED.
+; A: Patch index.
 ; =============================================================================
 midi_send_prog_change_369a:
 ; Test if MIDI program changes are disabled.
     BIT         0,(V_OFFSET(midi_prog_change_disabled_8036))    ; Skip if bit is high.
-    OFFI        A,80h                                           ; Skip if (A & byte == 0)
+    OFFI        A,PATCH_FLAGS_MODIFIED                          ; Skip if (A & byte == 0)
     RET
 
 ; Mask INTE1.
@@ -6679,7 +6733,7 @@ _send_prog_change_data_byte_36af:
 
 ; =============================================================================
 midi_send_pitch_bend_36bd:
-; Return if Sysex receive active?
+; Return if a SysEx receive is active.
     OFFIW       (V_OFFSET(midi_sysex_rx_active_805f)),1
     RET
 
@@ -8864,16 +8918,16 @@ irq_return_4015:
     ORG 4080h
 ; =============================================================================
 INTT0_INTT1_4080:
-; Test whether INTT0 masked?
-    OFFI        MKL,MKL_MKT0                        ; Skip if MKL & 0b10 == 0.
+; INTT0 and INTT1 share this vector. With INTT0 masked, it must be INTT1.
+    OFFI        MKL,MKL_MKT0                        ; Skip if INTT0 unmasked.
     JRE         timer_1_irq_button_repeat_411e
 
-; Test timer 0 interrupted?
+; Timer 0 fired?
     SKNIT       FT0                                 ; Skip if FT0 == 0. Reset if 1.
     JRE         timer_0_irq_40e0
 
-; Test whether INT1 masked?
-    OFFI        MKL,MKL_MKT1                        ; Skip if MKL & 0b100 == 0.
+; With INTT1 masked, it must be INTT0.
+    OFFI        MKL,MKL_MKT1                        ; Skip if INTT1 unmasked.
     JRE         timer_0_irq_40e0
 
     SKNIT       FT1                                 ; Skip if FT1 == 0. Reset if 1.
@@ -8881,14 +8935,20 @@ INTT0_INTT1_4080:
     JRE         timer_1_irq_button_repeat_411e
 
 ; =============================================================================
+; INT1 and INT2 share this vector. INTF1 is the uPD933 IRQ line (MAME wires
+; the uPD933's irq_cb to UPD7810_INTF1); MAME connects nothing to INT2.
+; Every INT2 path returns, except INT2 masked, which reaches the handler.
+; That is harmless: the handler acts only when PB bit 4 shows an IRQ.
+; =============================================================================
 INT1_INT2_4093:
-    OFFI        MKL,08h
+    OFFI        MKL,MKL_MK1                         ; Skip if INT1 unmasked.
     JRE         irq_reenable_and_return_4138
 
+; uPD933 IRQ? Test and clear INTF1.
     SKNIT       F1
-    JMP         called_during_irq_6dab
-    OFFI        MKL,010h
-    JMP         called_during_irq_6dab
+    JMP         upd933_irq_handler_6dab
+    OFFI        MKL,MKL_MK2                         ; Skip if INT2 unmasked.
+    JMP         upd933_irq_handler_6dab
     SKNIT       F2
     JRE         irq_reenable_and_return_4138
 
@@ -9036,9 +9096,7 @@ timer_1_irq_button_repeat_411e:
     DCRW        (V_OFFSET(input_button_repeat_timer_current_8044))
     JR          _exit_4133
 
-; This seems like it's a timer mechanism to detect at what point
-; a UI press should be repeated continuously.
-; This seems to reset the timer when it's run out?
+; The countdown ran out: reload it from the repeat interval.
     LDAW        (V_OFFSET(input_button_repeat_timer_max_8045))
     STAW        (V_OFFSET(input_button_repeat_timer_current_8044))
 ; Set the 'Button Held' flag.
@@ -9072,7 +9130,6 @@ intein_intad_occurred_4140:
     RETI
 
 ; =============================================================================
-; Arguments:
 ; C:  Number of bytes to clear (Clears C+1 bytes).
 ; DE: Pointer to the memory block to clear.
 ; =============================================================================
@@ -9130,7 +9187,6 @@ input_clear_switch_state_41aa:
 
 ; =============================================================================
 ; Empties the channel's 4-deep active note stack.
-; Arguments:
 ; HL: Pointer to channel info.
 ; =============================================================================
 channel_clear_note_stack_41b3:
@@ -9145,12 +9201,10 @@ channel_clear_note_stack_41b3:
     POP         HL
     RET
 
-; Unreachable: unlabelled, so nothing can branch here; reachable only by
-; fall-through from the RET above.
+; Unreachable.
     MVI         C,2h
 
 ; =============================================================================
-; Arguments:
 ; C:  Number of bytes to clear.
 ; DE: Pointer to the memory block to clear.
 ; =============================================================================
@@ -9160,8 +9214,9 @@ clear_buffer_41c1:
     RET
 
 ; =============================================================================
-; HL: channel info. Clears voice_note_numbers/voice_note_origin for the
-; channel's last voice slot.
+; Clears voice_note_numbers/voice_note_origin for the channel's last voice
+; slot.
+; HL: Channel info.
 ; =============================================================================
 channel_clear_last_voice_note_41c6:
     LDAX        (HL+CHANNEL_INFO_LAST_VOICE_NUMBER)
@@ -9201,8 +9256,9 @@ all_notes_off_and_silence_voices_41d8:
     RET
 
 ; =============================================================================
-; HL: channel info. Silences that channel's voice and restarts its LFO; also
-; releases keyboard keys if it is the panel-selected channel.
+; Silences the channel's voice and restarts its LFO; also releases keyboard
+; keys if it is the panel-selected channel.
+; HL: Channel info.
 ; =============================================================================
 channel_notes_off_and_silence_voice_41f5:
     PUSH        HL
@@ -9336,17 +9392,18 @@ _solo_mode_active_patch_test_loop_427e:
     LDAX        (BC)
 
     OFFI        A,PATCH_FLAGS_MODIFIED
-    JRE         _check_next_voice_4295
+    JRE         _check_next_channel_4295
 
     ONI         A,PATCH_FLAGS_CARTRIDGE
-    JRE         _check_next_voice_4295
+    JRE         _check_next_channel_4295
 
-; Select a preset patch?
+; This channel's patch was on the removed cartridge: switch it to the preset
+; with the same number.
     ANI         A,00001111b
     ORI         A,PATCH_FLAGS_PRESET
     CALL        midi_prog_change_solo_voice_520d
 
-_check_next_voice_4295:
+_check_next_channel_4295:
     POP         V
     DCR         A
     JRE         _solo_mode_active_patch_test_loop_427e
@@ -9354,18 +9411,20 @@ _check_next_voice_4295:
     RET
 
 ; =============================================================================
-; A: patch index with flags. Skips on return if the patch can be loaded: a
-; modified (compare buffer) or non-cartridge index, or a cartridge index with
-; a cartridge inserted. Plain RET only for a cartridge patch with no cartridge.
+; Tests whether a patch can be loaded: a modified (compare buffer) or
+; non-cartridge index, or a cartridge index with a cartridge inserted.
 ; MAME-verified both ways (preset 10h/12h available; 40h refused, no cart).
+; A: Patch index, with flags.
+; Returns:
+; Skips on return if the patch can be loaded. Plain RET only for a cartridge
+; patch with no cartridge.
 ; =============================================================================
 patch_index_is_available_429a:
 ; Test if patch bit 7 set...
     OFFI        A,PATCH_FLAGS_MODIFIED                    ; Skip if A & 80h == 0.
     RETS
 
-; Test if bit 6 is set...
-; Does this indicate saving to cartridge?
+; Test if bit 6 (Cartridge) is set...
     ONI         A,PATCH_FLAGS_CARTRIDGE                    ; Skip if A & 40h == 1.
     RETS
 
@@ -9377,8 +9436,11 @@ patch_index_is_available_429a:
     RET
 
 ; =============================================================================
-; A: patch index. If it names a cartridge patch and no cartridge is present,
-; return the preset with the same number instead.
+; If the index names a cartridge patch and no cartridge is present, returns
+; the preset with the same number instead.
+; A: Patch index.
+; Returns:
+; A: The patch index to load.
 ; =============================================================================
 patch_index_substitute_preset_if_cart_missing_42a4:
     CALL        patch_index_is_available_429a
@@ -9392,7 +9454,7 @@ _substitute_preset_42a9:
     RET
 
 ; =============================================================================
-; Unused?
+; Unused: nothing references this label, and no pointer to it is in the ROM.
 ; =============================================================================
 UNUSED_42ae:
     CALL        UNUSED_42d4
@@ -9531,7 +9593,7 @@ main_loop_4354:
 
 ; =============================================================================
 reset_setup_port_modes_4358:
-; Mask all interrupts?
+; Mask all interrupts, and set port A to input.
     MVI         A,0FFh
     MOV         MKL,A
     MOV         MKH,A
@@ -9606,8 +9668,8 @@ reset_clear_volatile_ram_43a1:
     MVI         C,0FFh
     CALL        clear_memory_block_4144
 
-; Clear these two blocks of 0x100 bytes.
-    LXI         DE,8600h
+; Clear 8600h-87FFh: the channel LFO state, and the voice table at 8640h.
+    LXI         DE,channel_lfo_state_8600
     MVI         C,0FFh
     CALL        clear_memory_block_4144
 
@@ -9621,7 +9683,8 @@ clears_memory_43d8:
     LXI         DE,keyboard_input_group_first_changed_8010
     MVI         C,0EFh
     CALL        clear_memory_block_4144
-    MVI         A,010h
+; Preset 1.
+    MVI         A,(PATCH_FLAGS_PRESET | 0)
     STAW        (V_OFFSET(patch_index_8026))
     STAW        (V_OFFSET(patch_index_channel_0_8029))
     STAW        (V_OFFSET(patch_index_channel_1_802a))
@@ -9654,11 +9717,8 @@ lcd_init_43f0:
     RET
 
 ; =============================================================================
-; Is this a delay function?
-; It seems to subtract 1 from C, then subtract the value of the carry bit from B.
-; This looks like it's just a delay based on BC.
-;
-; BC = B * C 'periods'?
+; Busy-wait delay. Decrements BC as one 16-bit counter until it wraps below
+; zero, so the loop runs BC + 1 times.
 ; =============================================================================
 delay_441e:
     SUI         C,1     ; Subtract 1.
@@ -9701,19 +9761,22 @@ reset_init_sound_timers_and_interrupts_4428:
     MVIW        (V_OFFSET(power_button_blink_counter_8050)),40h
     MVIW        (V_OFFSET(power_button_blink_flag_8051)),0
 
-; Reset LCD flags?
+; Clear the LCD flags, and load the UI timer counters that timer_0_irq_40e0
+; counts down.
     MVIW        (V_OFFSET(lcd_flags_8049)),0
     MVIW        (V_OFFSET(lcd_counter_update_8046)),035h
     MVIW        (V_OFFSET(lcd_counter_blink_timeout_1_8047)),40h
     MVIW        (V_OFFSET(lcd_counter_blink_timeout_2_8048)),04h
 
-    ANI         MKL,0b5h
+; Unmask INTT0 (UI timer), INT1 (uPD933) and INTE1 (main tick).
+    ANI         MKL,~(MKL_MKT0 | MKL_MK1 | MKL_MKE1)
     MVI         A,0
     MOV         TXB,A
     MVIW        (V_OFFSET(midi_tx_data_pending_8040)),1
     SKIT        FST
     NOP
-    ANI         MKH,0f9h
+; Unmask the MIDI serial receive and transmit interrupts.
+    ANI         MKH,~(MKH_MKSR | MKH_MKST)
     EI
     RET
 
@@ -9734,22 +9797,23 @@ reset_init_channels_and_load_patch_4474:
 initialise_all_channel_info_4480:
     LXI         HL,channel_info_0_8100
     MVI         C,3
-_initialise_voice_loop_4485:
+_initialise_channel_loop_4485:
     PUSH        BC
     CALL        initialise_channel_info_5094
     POP         BC
 
-; Add 0xB to HL to point to the next voice's info structure.
+; Add 0xB to HL to point to the next channel's info structure.
     LXI         EA,0Bh
     DADD        EA,HL
     DMOV        HL,EA
 
     DCR         C
-    JRE         _initialise_voice_loop_4485
+    JRE         _initialise_channel_loop_4485
 
     RET
 
-; Unreachable?
+; Unreachable. Sends a MIDI note off (bit 7 of E
+; clear) for each of the 60 notes 24h-5Fh.
     MVI         A,024h
     MVI         C,03ch
 _send_key_off_loop_4498:
@@ -9809,18 +9873,16 @@ lcd_update_cursor_and_leds_44eb:
     NEIW        (V_OFFSET(lcd_cursor_position_count_8053)),0
     JRE         _no_cursor_4511
 
-; Cursor positions exist.
-; Test if update flag set?
+; Cursor positions exist. Return unless the update flag is set
+; (timer_0_irq_40e0 sets it every 36h ticks).
     BIT         LCD_FLAGS_UPDATE_BIT,(V_OFFSET(lcd_flags_8049))     ; Skip if bit set.
     RET
 
-; Clear update flag.
-; Toggle bit 7.
+; Clear the update flag, and toggle the cursor enable bit, so the cursor
+; blinks.
     DI
     LDAW        (V_OFFSET(lcd_flags_8049))
     ANI         A,~(1 << LCD_FLAGS_UPDATE_BIT)
-
-; Toggle this flag.
     XRI         A,(1 << LCD_FLAGS_CURSOR_ENABLE_BIT)
     STAW        (V_OFFSET(lcd_flags_8049))
     EI
@@ -9878,7 +9940,7 @@ power_down_4521:
 
 ; =============================================================================
 check_battery_level_452e:
-; Read battery level into EA.
+; Read the battery level (AN2, A/D result CR2) into EA.
     MOV         A,CR2
     LXI         EA,0
     MOV         EAL,A
@@ -9887,11 +9949,14 @@ check_battery_level_452e:
     LDAW        (V_OFFSET(battery_level_8041))
     MOV         C,A
 
+; Smooth the reading: A = (reading + stored level) / 2.
     EADD        EA,A
     DSLR        EA
     MOV         A,EAL
 
-    GTA         A,C
+; A falling level is stored at once. A rising one is stored only once it is
+; more than 5 above the stored level.
+    GTA         A,C                                 ; Skip if A > C.
     STAW        (V_OFFSET(battery_level_8041))
     ADI         C,05h
     GTA         A,C
@@ -9900,6 +9965,7 @@ check_battery_level_452e:
     STAW        (V_OFFSET(battery_level_8041))
 
 _update_power_led_4548:
+; At or below 6Fh the battery is low: blink the power LED.
     LDAW        (V_OFFSET(battery_level_8041))
     GTI         A,06fh
     JRE         _battery_low_blink_power_led_4552
@@ -9951,7 +10017,7 @@ _apo_active_4569:
     STEAX       (HL++)
 
 ; Increment the second APO counter.
-; Once it gets over 11, power down the synth.
+; Once it reaches 11, power down the synth.
     LDEAX       (HL)
     INX         EA
     STEAX       (HL)
@@ -9972,9 +10038,10 @@ _apo_inactive_4594:
     RET
 
 ; =============================================================================
-;  C = Number of consecutive keygroups to check.
-;  A = Mask.
-;  Skips on return if bitmask not matched.
+; A: Mask.
+; C: Number of consecutive keygroups to check.
+; Returns:
+; Skips on return if bitmask not matched.
 ; =============================================================================
 main_apo_check_test_switch_group_45a2:
     OFFAX       (HL+)   ; Skip if A & *(HL) == 0; HL+
@@ -10077,8 +10144,10 @@ _switch_active_4605:
     RET
 
 ; =============================================================================
-; Checks whether the P button is held down
-; If it's held for 16 cycles, it will copy the preset data into memory.
+; Checks whether the P button is held down. Held for 16 main loop passes, it
+; resets to factory state: preset 1 into the compare buffer, the 16 default
+; patches (default_internal_data_3800) into internal memory (8800h-8FFFh),
+; global settings to defaults, then a restart at reset_4333.
 ; =============================================================================
 main_p_button_check_4615:
     CALL        button_check_p_5006
@@ -10122,8 +10191,9 @@ _copy_preset_data_loop_4638:
     MVIW        (V_OFFSET(tone_mix_level_8006)),09h
     MVIW        (V_OFFSET(tone_mix_level_attenuation_8005)),0
     MVIW        (V_OFFSET(midi_channel_basic_8000)),0
-    MVIW        (V_OFFSET(patch_index_tone_mix_8007)),010h
-    MVIW        (V_OFFSET(patch_index_compare_8008)),010h
+; Preset 1.
+    MVIW        (V_OFFSET(patch_index_tone_mix_8007)),(PATCH_FLAGS_PRESET | 0)
+    MVIW        (V_OFFSET(patch_index_compare_8008)),(PATCH_FLAGS_PRESET | 0)
     MVIW        (V_OFFSET(pitch_bend_range_8003)),03h
     MVIW        (V_OFFSET(portamento_time_8004)),01eh
     JMP         reset_4333
@@ -10262,10 +10332,13 @@ _skip_to_next_group_46c6:
 input_scan_switches_46cd:
     MVIW        (V_OFFSET(keyboard_input_active_line_8012)),0FFh
 
-; The front-panel buttons start at input matrix group 10.
+; The front-panel buttons start at matrix line 9, input_group_kc10_8166: the
+; input_group_kc labels number the lines from 1, as the service manual's
+; KC1-16 does. MAME's port names count from 0, so this is its kc9.
     MVI         C,9
     LXI         HL,input_group_kc10_8166
 
+; Select line 9 (PB bits 3-0 = 1001b).
     ANI         PB,11111001b
     ORI         PB,1001b
 
@@ -10277,6 +10350,8 @@ _scan_switch_group_loop_46db:
     MOV         D,(keyboard_switch_matrix_b800)
     EI
 
+; At the last line (C = 15, KC16), wrap PB back to line 0 rather than add 1,
+; which would carry into PB bit 4.
     LTI         C,15
     JRE         _scan_kc16_4722
 
@@ -10322,6 +10397,8 @@ _validate_switch_read_46f1:
     XRA         A,E
     STAX        (HL+)
 
+; If the window changed, record this line as the active one and stop: only
+; one button line is handled per pass.
     ONI         A,0FFh
     JR          _advance_loop_471b
 
@@ -10450,8 +10527,8 @@ _get_note_number_loop_4769:
 
 ; =============================================================================
 ; Handles a single key's press/release event.
-; B: Note number for this key.
-; C: This key's bit within the group (1,2,4,8,16,32).
+; B:  Note number for this key.
+; C:  This key's bit within the group (1,2,4,8,16,32).
 ; HL: group[5] of the key's keyboard group (edge-change bitmask).
 ; =============================================================================
 keyboard_handle_note_event_4779:
@@ -10465,7 +10542,8 @@ keyboard_handle_note_event_4779:
     MOV         A,B
     MOV         E,A
 
-; A = group[4]. Bounds-check the note number.
+; A = group[4]. Bounds-check the note number: the keyboard has 49 keys,
+; notes 24h-54h, though lines KC0-KC8 have room for 54.
     LDAX        (HL)
     LTI         E,55h
     JR          _exit_4799
@@ -10499,12 +10577,12 @@ channel_get_info_table_ptr_for_selected_solo_voice_479d:
     PUSH        EA
     PUSH        V
 
-; Load the currently selected solo MIDI voice.
+; Load the currently selected solo MIDI channel.
     LDAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))
 ; Falls-through below.
 
 ; =============================================================================
-; Gets a pointer to the voice info for index in A.
+; Gets a pointer to the channel info for the channel index in A (0-3).
 ; Returns:
 ; HL: Pointer to channel info.
 ; =============================================================================
@@ -10525,7 +10603,8 @@ channel_info_ptr_table_47ae:
     DW          channel_info_3_8121
 
 ; =============================================================================
-; Gets a pointer to the channel info for the last solo MIDI voice.
+; Gets a pointer to the channel info for the solo channel the last incoming
+; MIDI message was addressed to.
 ; Returns:
 ; HL: Pointer to channel info.
 ; =============================================================================
@@ -10603,7 +10682,7 @@ note_on_dispatch_47db:
     DW          note_on_basic_mode_steal_voice_4842                ; 1000: NOTE_HELD
     DW          note_on_tone_mix_multiple_voices_4868              ; 1001: NOTE_HELD+TONE_MIX
     DW          note_on_basic_porta_no_free_voices_488c            ; 1010: NOTE_HELD+PORTA
-    DW          note_on_solo_mode_porta_on_multiple_voices_4896    ; 1011: NOTE_HELD+PORTA+TONE_MIX
+    DW          note_on_mono_porta_multiple_voices_4896            ; 1011: NOTE_HELD+PORTA+TONE_MIX
     DW          note_on_solo_mode_multiple_voices_48be             ; 1100: NOTE_HELD+SOLO
     DW          note_on_solo_mode_multiple_voices_48be             ; 1101: NOTE_HELD+SOLO+TONE_MIX
     DW          note_on_solo_mode_porta_multiple_voices_48d1       ; 1110: NOTE_HELD+SOLO+PORTA
@@ -10628,8 +10707,8 @@ note_off_4800:
     RETS
 
 ; =============================================================================
-; 16-way dispatch on CHANNEL_INFO_FLAGS's low nibble, selecting the voice
-; allocation strategy for a NOTE ON on this channel.
+; 16-way dispatch on CHANNEL_INFO_FLAGS's low nibble, selecting how a NOTE
+; OFF on this channel releases its voice.
 ; A:  Channel flags shifted.
 ; D:  Voice#.
 ; E:  Note# & 0x80.
@@ -10652,7 +10731,7 @@ note_off_dispatch_4815:
     DW          note_off_multiple_voices_4858                    ; 1000: NOTE_HELD
     DW          note_off_tone_mix_multiple_voices_4872           ; 1001: NOTE_HELD+TONE_MIX
     DW          note_off_porta_multiple_voices_4892              ; 1010: NOTE_HELD+PORTA
-    DW          note_off_tone_mix_porta_multiple_voices_48a3     ; 1011: NOTE_HELD+PORTA+TONE_MIX
+    DW          note_off_mono_porta_multiple_voices_48a3         ; 1011: NOTE_HELD+PORTA+TONE_MIX
     DW          note_off_solo_mode_multiple_voices_48c5          ; 1100: NOTE_HELD+SOLO
     DW          note_off_solo_mode_multiple_voices_48c5          ; 1101: NOTE_HELD+SOLO+TONE_MIX
     DW          note_off_solo_mode_porta_multiple_voices_48d4    ; 1110: NOTE_HELD+SOLO+PORTA
@@ -10779,13 +10858,21 @@ note_on_tone_mix_porta_4894:
     JRE         note_on_tone_mix_4859
 
 ; =============================================================================
-note_on_solo_mode_porta_on_multiple_voices_4896:
+; Legato portamento in either mono mode, Solo or Tone Mix: reached from the
+; table for Tone Mix and via note_on_solo_mode_porta_multiple_voices_48d1 for
+; Solo. Pushes the new note onto the channel's note stack, then glides.
+; =============================================================================
+note_on_mono_porta_multiple_voices_4896:
     PUSH        DE
     CALL        note_on_push_new_note_to_channel_note_stack_4a1a
     POP         DE
 
-; D: slot, E: note. Record note on slot and glide (no retrigger) - legato
-; portamento in Solo/Tone Mix.
+; =============================================================================
+; Record the note on the slot and glide (no retrigger): legato portamento in
+; Solo/Tone Mix.
+; D: Slot (90h + slot number).
+; E: Note number.
+; =============================================================================
 note_on_legato_glide_489b:
     CALL        note_on_save_channel_info_49ff
     CALL        note_on_trigger_voice_glide_4a90
@@ -10796,7 +10883,10 @@ returns_48a2:
     RET
 
 ; =============================================================================
-note_off_tone_mix_porta_multiple_voices_48a3:
+; Shared by Tone Mix and, via note_off_solo_mode_porta_multiple_voices_48d4,
+; Solo. Releasing a note that still has one held underneath glides back to it.
+; =============================================================================
+note_off_mono_porta_multiple_voices_48a3:
     CALL        note_off_is_voice_d_holding_note_e_4960
     JRE         note_off_remove_queued_note_4854
 
@@ -10847,7 +10937,7 @@ note_on_solo_mode_porta_48d0:
 
 ; =============================================================================
 note_on_solo_mode_porta_multiple_voices_48d1:
-    JRE         note_on_solo_mode_porta_on_multiple_voices_4896
+    JRE         note_on_mono_porta_multiple_voices_4896
 
 ; =============================================================================
 returns_48d3:
@@ -10855,7 +10945,7 @@ returns_48d3:
 
 ; =============================================================================
 note_off_solo_mode_porta_multiple_voices_48d4:
-    JRE         note_off_tone_mix_porta_multiple_voices_48a3
+    JRE         note_off_mono_porta_multiple_voices_48a3
 
 ; =============================================================================
 ; HL: Channel Info (0x8100).
@@ -10875,8 +10965,8 @@ note_on_basic_mode_find_voice_48d6:
     MOV         L,A
     MVI         H,081h
 
-; B = 0x97 - 0x90 + voice number: voice slots remaining from here to the end
-; of the array (the "search forward" phase's loop count).
+; B = 0x97 - (0x90 + Voice#) = 7 - Voice#: voice slots remaining from here
+; to the end of the array (the "search forward" phase's loop count).
     SUB         B,A
 
 ; C = 0x90 + Voice# - 90 = Voice# (0-7): voice slots from the start of the
@@ -10887,19 +10977,22 @@ note_on_basic_mode_find_voice_48d6:
 
 ; Test whether channel Line Select setting contains multiple lines,
 ; e.g. 1+2, or 1+1'.
-    BIT         1,(V_OFFSET(channel_pflags_0_801b))
+    BIT         PATCH_PFLAG_LINE_SELECT_PAIRED_BIT,(V_OFFSET(channel_pflags_0_801b))
     JR          note_on_basic_mode_find_voice_single_line_48f9
 
     JRE         note_on_basic_mode_find_voice_two_lines_490e
 
 ; =============================================================================
-; HL: ?
+; No free voice: set NOTE_HELD, which in Basic mode means every voice is busy,
+; so the next note goes to note_on_basic_mode_steal_voice_4842 through the
+; dispatch table. A Basic mode note off clears it again.
+; HL: Channel info (0x8100), once popped.
 ; =============================================================================
 note_on_basic_mode_voice_not_found_48ec:
     POP         HL
     POP         DE
     LDAX        (HL)
-    ORI         A,8
+    ORI         A,CHANNEL_INFO_FLAGS_NOTE_HELD
     STAX        (HL)
     RET
 
@@ -10913,8 +11006,8 @@ note_on_basic_mode_voice_found_48f3:
     RETS
 
 ; =============================================================================
-; B:  0x97 - 0x90 + voice number.
-; C:  7 - Voice#.
+; B:  7 - Voice#: the slots after the last-used voice.
+; C:  Voice#: the slots before it.
 ; DE: 0x8190[0]: Voice note numbers.
 ; HL: 0x8190[last voice index]: Voice note numbers
 ; =============================================================================
@@ -10947,8 +11040,8 @@ _find_voice_from_start_loop_4906:
     JRE         note_on_basic_mode_voice_not_found_48ec
 
 ; =============================================================================
-; B:  0x97 - 0x90 + voice number.
-; C:  7 - Voice#.
+; B:  7 - Voice#: the slots after the last-used voice.
+; C:  Voice#: the slots before it.
 ; DE: 0x8190[0]: Voice note numbers.
 ; HL: 0x8190[last voice index]: Voice note numbers
 ; =============================================================================
@@ -11003,20 +11096,21 @@ note_on_basic_porta_on_find_voice_492e:
     LXI         DE,voice_note_numbers_8190
     MVI         A,80h
     MVI         B,07h
-    OFFIW       (V_OFFSET(channel_pflags_0_801b)),2
+    OFFIW       (V_OFFSET(channel_pflags_0_801b)),PATCH_PFLAG_LINE_SELECT_PAIRED
     SLR         B
 
 _find_free_voice_loop_493b:
     ONAX        (DE+)
     JR          _free_voice_found_494a
 
-    OFFIW       (V_OFFSET(channel_pflags_0_801b)),2
+    OFFIW       (V_OFFSET(channel_pflags_0_801b)),PATCH_PFLAG_LINE_SELECT_PAIRED
     INX         DE
     DCR         B
     JR          _find_free_voice_loop_493b
 
+; No free voice: as note_on_basic_mode_voice_not_found_48ec.
     LDAX        (HL)
-    ORI         A,8
+    ORI         A,CHANNEL_INFO_FLAGS_NOTE_HELD
     STAX        (HL)
     POP         DE
     RET
@@ -11047,7 +11141,9 @@ note_off_clear_note_held_flag_4954:
     RET
 
 ; =============================================================================
-; D: slot, E: note. Mark the slot free (clear bit 7) and release its voice.
+; Marks the slot free (clears bit 7) and releases its voice.
+; D: Slot (90h + slot number).
+; E: Note number.
 ; =============================================================================
 note_off_free_slot_and_release_voice_4959:
     CALL        note_off_save_channel_info_4a15
@@ -11075,8 +11171,8 @@ note_off_is_voice_d_holding_note_e_4960:
     EQAX        (BC)
     RET
 
-; BC = 0x8190 + Voice# + : The matching slot in the note origin array.
-    ADI         C,8
+; BC = 0x8198 + Voice#: the matching slot in voice_note_origin_8198.
+    ADI         C,VOICE_NOTE_ORIGIN_OFFSET
     ACI         B,0
 ; Check whether this note event has the same origin as the note event at
 ; this index (MIDI/Keyboard event).
@@ -11092,7 +11188,7 @@ advance_voice_number_in_d_4977:
     ADI         D,1
 ; Test if multiple lines selected (1+2 / 1+1').
 ; If so, an extra voice is used.
-    OFFIW       (V_OFFSET(channel_pflags_0_801b)),2
+    OFFIW       (V_OFFSET(channel_pflags_0_801b)),PATCH_PFLAG_LINE_SELECT_PAIRED
     ADI         D,1
 ; If over 0x98, wrap around to 0x90.
     LTI         D,098h
@@ -11100,9 +11196,11 @@ advance_voice_number_in_d_4977:
     RET
 
 ; =============================================================================
+; Pops the top of the channel's note stack: the note into E, and its origin
+; into current_note_event_origin_8015.
 ; HL: Channel info (0x8100).
 ; Returns:
-; Skips on return if note not active?
+; Skips on return if a note was popped; no skip if the stack is empty (FFh).
 ; =============================================================================
 channel_note_stack_pop_entry_1_if_active_4986:
     LDEAX       (HL+CHANNEL_INFO_ACTIVE_NOTE_STACK_1)
@@ -11173,22 +11271,22 @@ channel_note_stack_pop_entry_4_49c7:
 ; =============================================================================
 ; E: Note number.
 ; Returns:
-;  Skips on return if note found.
-;  D : Voice number.
+; D: Voice number.
+; Skips on return if note found.
 ; =============================================================================
 note_off_basic_mode_find_voice_with_note_49ce:
     PUSH        HL
     PUSH        DE
 
-; This looks like it's looping over each voice.
+; Loop over the 8 voice slots (B + 1 iterations).
     MVI         B,7
     MOV         A,E
     ORI         A,KEYBOARD_NOTE_ON
     LXI         DE,voice_note_numbers_8190
 
-; Test whether multiple lines enabled?
-; If so, the number of iterations is halved.
-    OFFIW       (V_OFFSET(channel_pflags_0_801b)),2
+; With paired lines (1+1' or 1+2') each note takes two voices, so the
+; number of iterations is halved.
+    OFFIW       (V_OFFSET(channel_pflags_0_801b)),PATCH_PFLAG_LINE_SELECT_PAIRED
     SLR         B
 _find_note_loop_49dd:
     NEAX        (DE+)
@@ -11196,7 +11294,7 @@ _find_note_loop_49dd:
 
 _check_next_voice_49e0:
 ; If multiple lines, increase DE by 2 each iteration instead of 1.
-    OFFIW       (V_OFFSET(channel_pflags_0_801b)),2
+    OFFIW       (V_OFFSET(channel_pflags_0_801b)),PATCH_PFLAG_LINE_SELECT_PAIRED
     INX         DE
     DCR         B
     JR          _find_note_loop_49dd
@@ -11208,7 +11306,7 @@ _check_next_voice_49e0:
 _note_found_49e9:
 ; Temporarily store A in L.
     MOV         L,A
-    LDAX        (DE+7)  ; Origin of the match (DE is one past it).
+    LDAX        (DE+VOICE_NOTE_ORIGIN_OFFSET-1)  ; Origin of the match (DE is one past it).
     NEAW        (V_OFFSET(current_note_event_origin_8015))
     JR          _exit_49f2
 
@@ -11258,13 +11356,11 @@ note_on_off_save_note_number_and_origin_4a05:
     MOV         A,E
     STAX        (HL)
 
-; Is this a note on event?
+; Only a note on records the event's origin.
     ONI         E,KEYBOARD_NOTE_ON
     JR          _note_off_4a13
 
-; Note on.
-; 0x8198[Voice#] = (0x8015).
-; voice_note_origin_8198
+; voice_note_origin_8198[Voice#] = current_note_event_origin_8015.
     LDAW        (V_OFFSET(current_note_event_origin_8015))
     STAX        (HL+VOICE_NOTE_ORIGIN_OFFSET)
 
@@ -11356,10 +11452,7 @@ note_off_release_voice_4a4a:
     POP         HL
     RET
 
-; =============================================================================
-; Unreachable: unlabelled, so nothing can branch here; reachable only by
-; fall-through from the RET above.
-; =============================================================================
+; Unreachable.
     PUSH        HL
     PUSH        DE
     CALL        note_slot_to_voice_index_4a63
@@ -11368,17 +11461,17 @@ note_off_release_voice_4a4a:
     POP         HL
     RET
 
-; =============================================================================
-; Unreachable: unlabelled, so nothing can branch here; reachable only by
-; fall-through from the RET above.
-; =============================================================================
+; Unreachable.
     LDAX        (HL+CHANNEL_INFO_LAST_VOICE_NUMBER)
     MOV         D,A
 ; Falls-through below.
 
 ; =============================================================================
-; D: 90h+slot -> D: voice index 0-7. Odd slots XOR 4 (0,5,2,7,4,1,6,3) so slot
+; Converts a slot to a voice index. Odd slots XOR 4 (0,5,2,7,4,1,6,3), so slot
 ; pairs map to line-paired voices (n, n^5).
+; D: 90h + slot.
+; Returns:
+; D: Voice index (0-7).
 ; =============================================================================
 note_slot_to_voice_index_4a63:
 ; A = voice# - 0x90.
@@ -11386,7 +11479,8 @@ note_slot_to_voice_index_4a63:
     SUI         A,090h
 ; If the voice# is odd, XOR bit 2.
 ; This converts as follows: (0->0, 1->5, 2->2, 3->7, 4->4, 5->1, 6->6, 7->3).
-; The reasons for this is unknown.
+; Each pair of adjacent slots then maps to a line pair (n, n XOR 5), which a
+; paired Line Select allocates together.
     OFFI        A,1
     XRI         A,04h
 ; Clamp.
@@ -11395,7 +11489,9 @@ note_slot_to_voice_index_4a63:
     RET
 
 ; =============================================================================
-; D: slot, E: note. Note-on with envelope retrigger, no portamento.
+; Note-on with envelope retrigger, no portamento.
+; D: Slot (90h + slot number).
+; E: Note number.
 ; =============================================================================
 note_on_trigger_voice_4a6e:
     PUSH        HL
@@ -11409,9 +11505,11 @@ note_on_trigger_voice_4a6e:
     RET
 
 ; =============================================================================
-; D: slot, E: note. Note-on with envelope retrigger AND portamento from the
-; voice's previous pitch (Poly-mode porta).
-; HL: Channel Info (0x8100)
+; Note-on with envelope retrigger AND portamento from the voice's previous
+; pitch (Poly-mode porta).
+; D:  Slot (90h + slot number).
+; E:  Note number.
+; HL: Channel Info (0x8100).
 ; =============================================================================
 note_on_trigger_voice_porta_4a7f:
     PUSH        HL
@@ -11425,7 +11523,8 @@ note_on_trigger_voice_porta_4a7f:
     RET
 
 ; =============================================================================
-; Called by the Solo-mode "multiple voices" note on handlers.
+; Legato glide, no retrigger: reached through note_on_legato_glide_489b in
+; Solo or Tone Mix with portamento on, when a note is already held.
 ; =============================================================================
 note_on_trigger_voice_glide_4a90:
     PUSH        HL
@@ -11471,7 +11570,11 @@ _solo_mode_active_4ab2:
     RET
 
 ; =============================================================================
-; E = note - 7: MIDI note number -> uPD933 semitone number (A4: 69 -> 62).
+; Converts a MIDI note number to a uPD933 semitone number: note - 7
+; (A4: 69 -> 62).
+; E: MIDI note number.
+; Returns:
+; E: uPD933 note number.
 ; =============================================================================
 note_on_midi_note_to_upd933_note_4aba:
     PUSH        HL
@@ -11607,7 +11710,7 @@ _input_button_down_table_jumpoff_4b23:
     DW          input_key_transpose_24bf
     DW          input_write_52a3
     DW          input_midi_5763
-    DW          input_unknown_52c9
+    DW          input_memory_protect_on_52c9
     DW          input_select_4f9d
     DW          return_4c35
     DW          input_patch_1_4e63
@@ -11683,10 +11786,10 @@ _was_button_tune_up_4bab:
 
 ; =============================================================================
 input_button_up_4bb0:
-    NEI         A,16h
+    NEI         A,BUTTON_WRITE
     JRE         input_button_up_jumpoff_4bc2
 
-    NEI         A,1Ah
+    NEI         A,BUTTON_MEMORY_PROTECT
     JRE         input_button_up_jumpoff_4bc2
 
     OFFIW       (V_OFFSET(ui_flags_8037)),FLAGS_8037_VALUE_REPEAT  ; Skip if ((V.wa) & byte == 0)
@@ -11711,7 +11814,7 @@ input_button_up_jumpoff_4bc2:
     DW          return_4c35
     DW          input_released_write_52bb
     DW          return_4c35
-    DW          input_released_unknown_52de
+    DW          input_released_memory_protect_52de
     DW          return_4c35
     DW          return_4c35
     DW          return_4c35
@@ -11788,25 +11891,27 @@ loop_4c48:
 ; On Value/Tune button release: leave auto-repeat mode (clear 8037 bits 7,6) and
 ; mask the INTT1 repeat timer.
 input_stop_button_repeat_4c4e:
-    ANIW        (V_OFFSET(ui_flags_8037)),00111111b
+    ANIW        (V_OFFSET(ui_flags_8037)),(~(FLAGS_8037_VALUE_REPEAT | FLAGS_8037_TUNE_REPEAT) & 0FFh)
     ORI         MKL,MKL_MKT1
     RET
 
 ; =============================================================================
 led_1_update_based_on_patch_4c55:
-    ORIW        (V_OFFSET(led_1_state_801a)),00001111b
+; LEDs are active low: turn Compare and the three memory LEDs off, then light
+; the ones the displayed patch index calls for.
+    ORIW        (V_OFFSET(led_1_state_801a)),(LED_1_COMPARE | LED_1_CARTRIDGE | LED_1_INTERNAL | LED_1_PRESET)
     LDAW        (V_OFFSET(patch_index_displayed_8027))
 
 ; Set the compare LED if the compare flag is set.
     OFFI        A,PATCH_FLAGS_MODIFIED
 ; LED = Compare
-    ANIW        (V_OFFSET(led_1_state_801a)),11111110b
+    ANIW        (V_OFFSET(led_1_state_801a)),(~LED_1_COMPARE & 0FFh)
 
-    ONI         A,PATCH_FLAGS_CARTRIDGE             ; Skip if A & ? != 0.
+    ONI         A,PATCH_FLAGS_CARTRIDGE
     JRE         _is_patch_internal_4c68
 
 ; LED = Cartridge
-    ANIW        (V_OFFSET(led_1_state_801a)),11111101b
+    ANIW        (V_OFFSET(led_1_state_801a)),(~LED_1_CARTRIDGE & 0FFh)
     JRE         led_1_update_4c74
 
 _is_patch_internal_4c68:
@@ -11814,12 +11919,12 @@ _is_patch_internal_4c68:
     JRE         _patch_is_preset_4c71
 
 ; LED = Internal
-    ANIW        (V_OFFSET(led_1_state_801a)),11111011b
+    ANIW        (V_OFFSET(led_1_state_801a)),(~LED_1_INTERNAL & 0FFh)
     JRE         led_1_update_4c74
 
 _patch_is_preset_4c71:
 ; LED = Preset
-    ANIW        (V_OFFSET(led_1_state_801a)),11110111b
+    ANIW        (V_OFFSET(led_1_state_801a)),(~LED_1_PRESET & 0FFh)
 
 ; =============================================================================
 led_1_update_4c74:
@@ -11871,7 +11976,7 @@ patch_update_leds_based_on_patch_4c9c:
 
 ; =============================================================================
 led_write_button_pressed_4ca3:
-    ORIW        (V_OFFSET(led_1_state_801a)),00001110b
+    ORIW        (V_OFFSET(led_1_state_801a)),(LED_1_CARTRIDGE | LED_1_INTERNAL | LED_1_PRESET)
     CALL        led_1_update_4c74
     ORIW        (V_OFFSET(led_2_state_8019)),11110000b
     ANIW        (V_OFFSET(led_2_state_8019)),11110001b
@@ -11888,12 +11993,15 @@ led_2_select_off_4cb6:
     JRE         led_2_update_4c85
 
 ; =============================================================================
-led_1_portamento_on_compare_on_4cbb:
+led_1_portamento_on_4cbb:
     MVI         L,(~LED_1_PORTA & 0FFh)
 
 ; =============================================================================
-led_1_vibrato_on_compare_on_4cbd:
+led_1_vibrato_on_4cbd:
     MVI         L,~LED_1_VIBRATO
+; @NOTE: Instruction stacking: this unlabelled MVI L is always a NOP, so the
+; Compare LED is never touched here (MAME: Portamento on changes led_1_state
+; F7h -> 77h, not 76h).
     MVI         L,~LED_1_COMPARE
     LDAW        (V_OFFSET(led_1_state_801a))
     ANA         A,L
@@ -11915,6 +12023,8 @@ led_1_solo_off_4ccd:
 ; =============================================================================
 led_1_tone_mix_off_4ccf:
     MVI         L,LED_1_TONE_MIX
+; @NOTE: Instruction stacking: this unlabelled MVI L (LED_1_COMPARE) is always
+; a NOP.
     MVI         L,1
     LDAW        (V_OFFSET(led_1_state_801a))
     ORA         A,L
@@ -11945,8 +12055,8 @@ led_4_update_4ce6:
     MOV         (led_4_9800),A
     RET
 
-; Unreachable code?
-    ORIW        (V_OFFSET(led_4_state_8017)),1
+; Unreachable. Would turn the power LED off.
+    ORIW        (V_OFFSET(led_4_state_8017)),LED_4_POWER
     JR          led_4_update_4ce6
 
 ; =============================================================================
@@ -12084,7 +12194,6 @@ pflags_to_line_select_led_conversion_table_4d5f:
 ; Uses the pointer to the channel info table in HL to find the channel index,
 ; then uses this index to get a pointer to the flags for this channel.
 ;
-; Arguments:
 ; HL: Pointer to channel info.
 ;
 ; Returns:
@@ -12100,7 +12209,6 @@ channel_get_flags_ptr_from_info_ptr_4d63:
 ; Uses the pointer to the channel info table in HL to find the channel index,
 ; then uses this index to get a pointer to the pflags for this channel.
 ;
-; Arguments:
 ; HL: Pointer to channel info.
 ;
 ; Returns:
@@ -12120,8 +12228,7 @@ channel_get_selected_solo_channel_pflags_pointer_4d6f:
 ; falls-through below.
 
 ; =============================================================================
-; Arguments:
-; A: Channel index.
+; A:  Channel index.
 ;
 ; Returns:
 ; BC: Pointer to channel pflags.
@@ -12144,8 +12251,7 @@ channel_get_selected_solo_midi_channel_flags_4d7e:
 ; falls-through below.
 
 ; =============================================================================
-; Arguments:
-; A: Channel index.
+; A:  Channel index.
 ;
 ; Returns:
 ; BC: Pointer to channel flags.
@@ -12160,7 +12266,6 @@ channel_get_flags_pointer_4d80:
     DW          channel_flags_3_8030
 
 ; =============================================================================
-; Arguments:
 ; HL: Pointer to selected solo mode channel info.
 ;
 ; Returns:
@@ -12225,8 +12330,9 @@ input_vibrato_4db6:
     MVIW        (V_OFFSET(ignore_sending_vibrato_enable_cc_8023)),0
 
 ; =============================================================================
-; A: channel flags (CHANNEL_FLAGS_*). Apply vibrato on/off to the voices of the
-; selected channel (all voices in Poly), restart LFO(s), update Vibrato LED.
+; Applies vibrato on/off to the voices of the selected channel (all voices in
+; Poly), restarts the LFO(s), and updates the Vibrato LED.
+; A: Channel flags (CHANNEL_FLAGS_*).
 ; =============================================================================
 vibrato_apply_channel_flags_4dc9:
 ; D = Selected MIDI voice.
@@ -12237,7 +12343,7 @@ vibrato_apply_channel_flags_4dc9:
 
     MVI         B,0
 
-    ONI         A,CHANNEL_FLAGS_VIBRATO               ; Skip if A & ? != 0.
+    ONI         A,CHANNEL_FLAGS_VIBRATO               ; Skip if vibrato on.
     ORI         B,00000010b
 
     OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE ; Skip if ((V.wa) & byte == 0)
@@ -12261,7 +12367,7 @@ _solo_off_vibrato_on_4de7:
     CALL        voice_vibrato_on_all_796f
 
 _enable_vibrato_led_and_exit_4ded:
-    CALL        led_1_vibrato_on_compare_on_4cbd
+    CALL        led_1_vibrato_on_4cbd
     RET
 
 _solo_off_vibrato_off_4df1:
@@ -12338,7 +12444,7 @@ set_leds_based_on_porta_solo_4e2f:
 ; Solo On / Porta On   = 4
 ; Solo On / Porta Off  = 6
 
-    ONI         A,CHANNEL_FLAGS_PORTA                 ; Skip if A & ? != 0.
+    ONI         A,CHANNEL_FLAGS_PORTA                 ; Skip if portamento on.
     ORI         B,00000010b
 
     OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE  ; Skip if ((V.wa) & byte == 0)
@@ -12356,7 +12462,7 @@ _solo_off_porta_on_4e4c:
     CALL        voice_portamento_on_all_792f
 
 _set_portamento_led_on_and_exit_4e4f:
-    CALL        led_1_portamento_on_compare_on_4cbb
+    CALL        led_1_portamento_on_4cbb
     RET
 
 _solo_off_porta_off_4e53:
@@ -12423,7 +12529,8 @@ input_patch_8_4e71:
 ; Tone mix inactive.
     POP         BC
 
-; Load patch index, and check if already selected?
+; Return if this patch number is already selected and unmodified: keep only
+; PATCH_FLAGS_MODIFIED and the patch number for the comparison.
     LDAW        (V_OFFSET(patch_index_8026))
     ANI         A,10000111b
     NEA         A,B                                 ; Skip if (A ≠ r)
@@ -12497,12 +12604,13 @@ patch_load_update_indexes_4eb7:
     RET
 
 ; =============================================================================
-; B: Patch Index?
+; Tone button pressed with Write held: write the edit buffer to that slot.
+; B: Patch number (0-7) of the Tone button, pushed by input_patch_8_4e71.
 ; =============================================================================
 patch_save_4ec2:
     POP         BC
 
-; Test if the write button is being held?
+; Return unless a write is in progress.
     BIT         0,(V_OFFSET(write_button_currently_pressed_8021))   ; Skip if bit is high.
     RET
 
@@ -12511,8 +12619,9 @@ patch_save_4ec2:
     ANI         A,01101000b
     ADD         A,B
 
-; Is this testing the save location is set?
-    ONI         A,01100000b                         ; Skip if A & ? != 0.
+; Return unless the destination is Internal or Cartridge: presets can't be
+; written.
+    ONI         A,(PATCH_FLAGS_CARTRIDGE | PATCH_FLAGS_INTERNAL)
     RET
 
     PUSH        V
@@ -12529,8 +12638,7 @@ patch_save_4ec2:
     CALL        patch_index_is_available_429a
     JMP         print_string_write_select_memory_52e6
 
-; Save flags valid.
-; Store patch indexes?
+; Save flags valid. The destination becomes the current patch.
     STAW        (V_OFFSET(patch_index_write_destination_8028))
     STAW        (V_OFFSET(patch_index_displayed_8027))
     STAW        (V_OFFSET(patch_index_8026))
@@ -12582,12 +12690,13 @@ voice_update_solo_voice_patch_index_4f02:
     RET
 
 ; =============================================================================
-; B: Patch index + Flags?
+; Tone button pressed in Tone Mix: select the Tone Mix (second) patch.
+; B: Patch number (0-7) of the Tone button, pushed by input_patch_8_4e71.
 ; =============================================================================
 input_patch_tone_mix_active_4f1c:
     POP         BC
 
-; Test if patch index is the same.
+; Return if this patch number is already selected and unmodified.
     LDAW        (V_OFFSET(patch_index_tone_mix_8007))
     ANI         A,10000111b
     NEA         A,B                                 ; Skip if (A ≠ r)
@@ -12625,11 +12734,11 @@ patch_load_tone_mix_4f32:
 
 ; =============================================================================
 input_memory_select_preset_4f42:
-    MVI         A,010h
+    MVI         A,PATCH_FLAGS_PRESET
 
 ; =============================================================================
 input_memory_select_internal_4f44:
-    MVI         A,020h
+    MVI         A,PATCH_FLAGS_INTERNAL
 
 ; =============================================================================
 input_memory_select_cartridge_4f46:
@@ -12649,13 +12758,11 @@ input_memory_select_cartridge_4f46:
 ; Tone Mix INACTIVE.
     POP         BC
 
-; Load the patch index.
-; Mask the flags?
-; Compare the flags against the selected memory?
+; Return if this memory is already selected and the patch unmodified: the
+; comparison keeps the memory flags and PATCH_FLAGS_MODIFIED.
     LDAW        (V_OFFSET(patch_index_8026))
     ANI         A,11110000b
 
-; Test if this memory is already selected.
     NEA         A,B                                 ; Skip if (A ≠ r)
     RET
 
@@ -12674,16 +12781,16 @@ _write_button_active_4f68:
     BIT         0,(V_OFFSET(write_button_currently_pressed_8021))
     RET
 
-; Mask flag 08h, and add the memory source...
+; Keep the destination's bank (Select), and add the memory source.
     LDAW        (V_OFFSET(patch_index_write_destination_8028))
-    ANI         A,00001000b
+    ANI         A,PATCH_FLAGS_SELECT
     ADD         A,B
     OFFI        A,PATCH_FLAGS_PRESET                    ; Skip if (A & byte = 0)
     RET
 
     PUSH        V
 
-; Skip if...
+; Skip if the protect switch is off.
     CALL        button_check_protect_5003
     JRE         pop_va_and_return_4ef3
 
@@ -12716,38 +12823,34 @@ input_select_4f9d:
     JR          _write_button_active_4faf
 
 ; Write Button Inactive.
-; Is Tone Mix ACTIVE?
     OFFIW       (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
     JRE         _tone_mix_active_4fd2
 
     LDAW        (V_OFFSET(patch_index_8026))
-; There appears to be a bug in the assembler, omitting the mask here
-; will generate a 'range underflow' error.
+; AS evaluates ~ at full integer width, so without the mask ~80h is out of
+; byte range and gives a 'range underflow' error.
     ANI         A,(~PATCH_FLAGS_MODIFIED & 0FFh)
 
-; Toggle this bit to select between numbers
-; 0-7, and 8-15...
-    XRI         A,00001000b
+; Toggle between patches 1-8 and 9-16.
+    XRI         A,PATCH_FLAGS_SELECT
     JMP         patch_load_send_prog_change_4e8d
 
-; Test if the write button is pressed?
-; Why is this tested twice?
+; Write is held. write_button_currently_pressed_8021 is not the button itself
+; but a write in progress: input_write_52a3 sets it, and both a completed save
+; and the button's release clear it. Without it, return.
 ; The following section updates the patch index
 ; prior to selecting a save index during saving a patch.
 _write_button_active_4faf:
     BIT         0,(V_OFFSET(write_button_currently_pressed_8021))   ; Skip if bit is high.
     RET
 
-; Load patch index.
-; Check if in internal, or cartridge?
-; Exit if internal?
+; Return unless a destination, Internal or Cartridge, has been chosen.
     LDAW        (V_OFFSET(patch_index_write_destination_8028))
-    ONI         A,60h                               ; Skip if A & ? != 0.
+    ONI         A,(PATCH_FLAGS_CARTRIDGE | PATCH_FLAGS_INTERNAL)
     RET
 
-; Toggle this bit to select between numbers
-; 0-7, and 8-15...
-    XRI         A,00001000b
+; Toggle between patches 1-8 and 9-16.
+    XRI         A,PATCH_FLAGS_SELECT
     PUSH        V
 
 ; Check if protect switch is enabled.
@@ -12764,14 +12867,14 @@ _write_button_active_4faf:
     STAW        (V_OFFSET(patch_index_displayed_8027))
 
 ; Turn the SELECT LED on/off based on patch index.
-    ONI         A,00001000b                         ; Skip if A & ? != 0.
+    ONI         A,PATCH_FLAGS_SELECT
     JMP         led_2_select_off_4cb6
     JMP         led_2_select_on_4cb1
 
 _tone_mix_active_4fd2:
     LDAW        (V_OFFSET(patch_index_tone_mix_8007))
     ANI         A,(~PATCH_FLAGS_MODIFIED & 0FFh)
-    XRI         A,00001000b
+    XRI         A,PATCH_FLAGS_SELECT
     JRE         patch_send_midi_prog_change_and_load_4f2a
 
 ; =============================================================================
@@ -12828,6 +12931,8 @@ button_check_protect_5003:
 ; =============================================================================
 button_check_p_5006:
     LXI         HL,0a80h
+; @NOTE: Instruction stacking: these two unlabelled LXI HL are always NOPs.
+; They would test line 12 bits 1 and 0, Value Up/Load and Value Down/Save.
     LXI         HL,0c02h
     LXI         HL,0c01h
 
@@ -12911,7 +13016,7 @@ button_check_midi_channel_override_5024:
 patch_load_current_and_apply_5039:
     CALL        channel_get_info_table_ptr_for_selected_solo_voice_479d
 
-; Is Solo Mode enabled?
+; In Solo mode only the selected channel's voices are silenced.
     BIT         FLAGS_8031_SOLO_MODE_BIT,(V_OFFSET(perf_mode_flags_8031))
     JR          _solo_mode_disabled_5055
 
@@ -12945,7 +13050,7 @@ patch_copy_from_index_to_edit_buffer_5059:
     BLOCK
     LXI         DE,patch_buffer_edit_8300
 
-; Updates pflags?
+; Copy the patch's PFLAG byte into the selected channel's pflags.
     LDAX        (DE)
     PUSH        V
     CALL        channel_get_selected_solo_channel_pflags_pointer_4d6f
@@ -12955,11 +13060,14 @@ patch_copy_from_index_to_edit_buffer_5059:
     RET
 
 ; =============================================================================
-; Is this gtting an offset to a patch buffer?
+; Returns a pointer to the patch named by a patch index: the compare buffer if
+; the index is marked modified, otherwise the patch in cartridge, internal or
+; preset memory (base + number * PATCH_SIZE).
 ;
-; A: Patch index?
+; A:  Patch index (PATCH_FLAGS_* and the patch number, 0-15).
 ;
-; Returns pointer in EA?
+; Returns:
+; EA: Pointer to the patch.
 ; =============================================================================
 patch_get_pointer_to_index_5072:
     OFFI        A,PATCH_FLAGS_MODIFIED              ; Skip if A & 80h == 0.
@@ -12999,7 +13107,6 @@ _patch_internal_5090:
     JR          _get_patch_offset_507e
 
 ; =============================================================================
-; Arguments:
 ; HL: Pointer to channel info.
 ; =============================================================================
 initialise_channel_info_5094:
@@ -13010,10 +13117,11 @@ initialise_channel_info_5094:
     RET
 
 ; =============================================================================
-; HL: channel info. Rebuilds the SOLO/PORTA/TONE_MIX bits of the channel info
-; flags at (HL) from the global mode flags (perf_mode_flags_8031) and the
-; channel's CHANNEL_FLAGS_PORTA, and sets CHANNEL_INFO_FLAGS_MODE_INIT_UNREAD.
-; Bits 3-6 are kept.
+; Rebuilds the SOLO/PORTA/TONE_MIX bits of the channel info flags at (HL) from
+; the global mode flags (perf_mode_flags_8031) and the channel's
+; CHANNEL_FLAGS_PORTA, and sets CHANNEL_INFO_FLAGS_MODE_INIT_UNREAD. Bits 3-6
+; are kept.
+; HL: Channel info.
 ; =============================================================================
 channel_info_update_mode_flags_50a1:
 ; Load channel flags pointer into BC.
@@ -13040,9 +13148,10 @@ channel_info_update_mode_flags_50a1:
     RET
 
 ; =============================================================================
-; HL: channel info. Sets CHANNEL_INFO_LAST_VOICE_NUMBER to 90h + 2*channel: the
-; first of the two voice numbers this channel owns in Solo mode (they remap to
-; bitmasks 21h/84h/12h/48h, matching voice_group_set_bitmask_75f5).
+; Sets CHANNEL_INFO_LAST_VOICE_NUMBER to 90h + 2*channel: the first of the two
+; voice numbers this channel owns in Solo mode (they remap to bitmasks
+; 21h/84h/12h/48h, matching voice_group_set_bitmask_75f5).
+; HL: Channel info.
 ; =============================================================================
 channel_init_last_voice_number_50bc:
     CALL        channel_get_index_from_pointer_to_info_50c7
@@ -13060,7 +13169,7 @@ channel_init_last_voice_number_50bc:
 ; HL: Pointer to the current channel's info.
 ;
 ; Returns:
-; D: Channel index.
+; D:  Channel index.
 ; =============================================================================
 channel_get_index_from_pointer_to_info_50c7:
     LXI         EA,channel_info_0_8100
@@ -13083,12 +13192,12 @@ _exit_50d7:
     RET
 
 ; =============================================================================
-; Arguments:
+; Clears CHANNEL_INFO_FLAGS_NOTE_HELD and zeroes the channel's note count.
 ; HL: Pointer to channel info.
 ; =============================================================================
 channel_init_note_count_and_flags_50da:
     LDAX        (HL)
-    ANI         A,0F7h
+    ANI         A,(~CHANNEL_INFO_FLAGS_NOTE_HELD & 0FFh)
     STAX        (HL)
     MVI         A,0
     STAX        (HL+CHANNEL_INFO_NOTE_COUNT)
@@ -13104,8 +13213,7 @@ voice_load_edit_patch_for_mode_50e3:
     PUSH        HL
     CALL        voice_update_solo_voice_patch_index_4f02
 
-; Is Solo Mode Enabled?
-; Skip if bit is high.
+; Skip if Solo mode is on.
     BIT         FLAGS_8031_SOLO_MODE_BIT,(V_OFFSET(perf_mode_flags_8031))
     JR          _solo_mode_disabled_50ee
 
@@ -13114,7 +13222,7 @@ voice_load_edit_patch_for_mode_50e3:
     JR          _exit_50f8
 
 _solo_mode_disabled_50ee:
-; Is Tone Mix Enabled?
+; Skip if Tone Mix is on.
     BIT         FLAGS_8031_TONE_MIX_BIT,(V_OFFSET(perf_mode_flags_8031))
     JR          _tone_mix_disabled_50f5
 
@@ -13321,8 +13429,9 @@ _lfo_depth_zero_vibrato_off_51cc:
     RET
 
 ; =============================================================================
-; HL: channel info. Applies the channel's stored vibrato flag to its Solo voice
-; pair (D = channel).
+; Applies the channel's stored vibrato flag to its Solo voice pair.
+; D:  Channel index.
+; HL: Channel info.
 ; =============================================================================
 solo_channel_apply_vibrato_51d7:
     PUSH        HL
@@ -13371,7 +13480,6 @@ _midi_solo_screen_showing_5208:
     RET
 
 ; =============================================================================
-; Arguments:
 ; A:  Patch index.
 ; HL: Pointer to selected solo mode voice info.
 ; =============================================================================
@@ -13441,7 +13549,7 @@ reset_solo_mode_selected_voice_modified_3_5253:
     CALL        channel_get_ptr_to_solo_mode_patch_index_4d8d
     LDAX        (BC)
 
-; Exit if patch not modified?
+; Return unless the channel's patch is marked modified.
     ONI         A,PATCH_FLAGS_MODIFIED              ; Skip if A & 0x80 != 0.
     RET
 
@@ -13474,7 +13582,7 @@ input_tone_mix_5267:
 ; Off: reloads the current patch onto all voices.
 ; =============================================================================
 tone_mix_apply_5276:
-; Skip if A & ? != 0.
+; Skip if Tone Mix is on.
     ONIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_TONE_MIX
     JRE         _tone_mix_disabled_5295
 
@@ -13524,7 +13632,10 @@ input_released_write_52bb:
     RET
 
 ; =============================================================================
-input_unknown_52c9:
+; The Memory Protect switch was turned on. If a write is in progress (Write
+; held), print the protect message and cancel the write destination.
+; =============================================================================
+input_memory_protect_on_52c9:
 ; Test if the 'Write' button is pressed.
 ; Skips if the button is INACTIVE.
     CALL        button_check_write_5000
@@ -13544,7 +13655,10 @@ _clear_write_destination_52d4:
     RET
 
 ; =============================================================================
-input_released_unknown_52de:
+; The Memory Protect switch was turned off. If a write is in progress, go back
+; to the write/save memory select screen.
+; =============================================================================
+input_released_memory_protect_52de:
 ; Test if the 'Write' button is pressed.
 ; Skips if the button is INACTIVE.
     CALL        button_check_write_5000
@@ -13636,7 +13750,8 @@ _write_character_5333:
     SKN         CY
     RET
 
-; Test if the subtraction has moved below 16?
+; After 16 characters, E goes 10h -> 0Fh and its low nibble borrows (HC):
+; move to line 2.
     SK          HC
     JR          _write_character_5333
 
@@ -13673,7 +13788,7 @@ lcd_write_byte_535a:
     MVI         A,0
     ANI         PC,01111111b
 
-; Set Port A mode?
+; Port A to output (A = 0; an MA bit of 0 is output).
     MOV         MA,A
     MOV         MA,A
     ORI         PC,10000000b
@@ -13709,7 +13824,8 @@ lcd_wait_for_ready_537e:
     ANI         PC,11011111b
     ANI         PC,01111111b
 
-; Test twice for ready?
+; Read the busy flag (PA bit 7) twice. If either read shows busy, wait a
+; fixed short delay rather than polling again.
     OFFI        PA,10000000b
     JR          delay
 
@@ -13756,7 +13872,7 @@ lcd_write_instruction_clear_53b2:
     MVI         A,00000001b
 
 ; =============================================================================
-; Unused?
+; Unused: nothing references this entry point.
 ; =============================================================================
 lcd_write_instruction_return_home_53b4:
     MVI         A,00000010b
@@ -13766,7 +13882,7 @@ lcd_write_instruction_entry_mode_set_53b6:
     MVI         A,00000110b
 
 ; =============================================================================
-; Unused?
+; Unused: nothing references this entry point.
 ; =============================================================================
 lcd_write_instruction_dispay_shift_53b8:
     MVI         A,00010100b
@@ -13786,7 +13902,7 @@ lcd_write_instruction_blink_off_cursor_off_53c2:
     MVI         A,00001100b
 
 ; =============================================================================
-; Unused?
+; Unused: nothing references this entry point.
 ; =============================================================================
 lcd_write_instruction_blink_on_cursor_off_53c4:
     MVI         A,00001101b
@@ -13796,7 +13912,7 @@ lcd_write_instruction_blink_off_cursor_on_53c6:
     MVI         A,00001110b
 
 ; =============================================================================
-; Unused?
+; Unused: nothing references this entry point.
 ; =============================================================================
 lcd_write_instruction_blink_on_cursor_on_53c8:
     MVI         A,00001111b
@@ -13820,13 +13936,13 @@ lcd_write_instruction_set_cgram_address_53ce:
 lcd_set_write_position_53d4:
     ANI         A,00011111b
 
-; Does this move the cursor to the proper line 2 position
-; if the parameter position in A >= 32?
+; Positions 16-31 are line 2: clear bit 4 and set bit 6, mapping them to
+; DDRAM addresses 40h-4Fh.
     OFFI        A,00010000b                         ; Skip if A & 0b10000 == 0.
     XRI         A,01010000b
 
 ; =============================================================================
-;  A = Position.
+; A: Position.
 ; =============================================================================
 lcd_write_instruction_set_ddram_address_53da:
     ORI         A,10000000b
@@ -13858,7 +13974,7 @@ lcd_clear_buffer_and_copy_string_53ef:
     JR          lcd_copy_string_to_lcd_buffer_53e3
 
 ; =============================================================================
-; HL = Pointer to string.
+; HL: Pointer to string.
 ; =============================================================================
 lcd_copy_string_line_2_53f5:
     CALL        lcd_load_cursor_indexes_54b6
@@ -13867,8 +13983,8 @@ lcd_copy_string_line_2_53f5:
     JR          lcd_string_copy_53e6
 
 ; =============================================================================
-; HL = String to print to line 1?
-; DE = String to print to line 2?
+; DE: String to print to line 2.
+; HL: String to print to line 1.
 ; =============================================================================
 lcd_print_2_lines_53fe:
     PUSH        DE
@@ -13881,8 +13997,7 @@ lcd_print_2_line_string_set_cursor_off_blink_off_5404:
     CALL        lcd_print_2_lines_53fe
     JRE         lcd_update_set_cursor_off_blink_off_5346
 
-; Unreachable: unlabelled, so nothing can branch here; reachable only by
-; fall-through from the unconditional JRE above.
+; Unreachable.
     MVI         A,0
     MVI         A,1
     MVI         A,2
@@ -13890,8 +14005,9 @@ lcd_print_2_line_string_set_cursor_off_blink_off_5404:
     MOV         (ui_cursor_index_8055),A
 
 ; =============================================================================
-; Seems to return some kind of offset into the LCD buffer in A.
-; Returns something else in B...
+; Moves the LCD cursor to the current cursor index's position (looked up in
+; lcd_cursor_index_positions_81a2) and shows it, if the screen has any
+; cursor positions.
 ; =============================================================================
 lcd_set_cursor_5415:
     LXI         HL,lcd_cursor_index_positions_81a2
@@ -13902,7 +14018,7 @@ lcd_set_cursor_5415:
     CALL        ui_should_cursor_be_enabled_5497
     RET
 
-; Cursor position is still in A?
+; A still holds the cursor's LCD position.
     JRE         lcd_set_write_position_blink_off_cursor_on_53be
 
 ; =============================================================================
@@ -13917,7 +14033,7 @@ lcd_print_number_position_1_5424:
     JR          lcd_print_number_5436
 
 ; =============================================================================
-; C = Char?
+; BC (and DE): the characters to print; see lcd_print_number_5436.
 ; =============================================================================
 lcd_print_number_cursor_position_0_542b:
     MVI         A,0
@@ -13940,27 +14056,29 @@ lcd_load_cursor_position_and_print_number_5433:
     LXI         HL,lcd_cursor_index_positions_81a2
 
 ; =============================================================================
-; A:  Cursor index?
-; HL: Pointer to LCD cursor position buffer.
-; BC: The number to print as two ASCII characters.
-; DE: ???
+; Prints a right-aligned field of 1-4 characters into the LCD buffer.
+; A:  Index into the field table at HL.
+; HL: Field table: lcd_cursor_index_positions_81a2 or
+;     lcd_print_number_indexes_81a9. Each entry is a descriptor byte:
+;       bits 0-4: LCD buffer position (0-31) the field ends at.
+;       bits 5-7: width code w. (w & 3) + 1 characters are copied; w >= 6
+;                 moves the field one place right.
+; BC: The first two characters (C first).
+; DE: The third and fourth (E first), for wider fields.
 ; =============================================================================
 lcd_print_number_5436:
     LXI         HL,lcd_print_number_indexes_81a9
 
-; Store ASCII values?
-; What's the purpose of saving DE here?
-; Is DE the 3rd/4th char?
-; This value is directly after the print number ASCII var.
+; Stage up to 4 characters: BC, then DE directly after it.
     SBCD        (lcd_print_number_ascii_81b0)
     SDED        (lcd_print_number_ascii_2_81b2)
 
-; Load the print number offset?
+; A = this field's descriptor byte.
     LDAX        (HL+A)
 
 ; Split A into two fields:
-;  A = 0b00011111 = ???
-;  C = 0b11100000 = ???
+;  A = bits 0-4: the position.
+;  C = bits 5-7: the width code w.
     MOV         C,A
     ANI         A,00011111b
     RLL         C
@@ -13969,12 +14087,13 @@ lcd_print_number_5436:
     RLL         C
     ANI         C,00000111b
 
-; If C >= 6, add one to A?
+; w >= 6 moves the field one place right.
     LTI         C,6                                 ; Skip next if C < 6.
     ADI         A,1
     ANI         C,00000011b
 
-; Subtract C from the index?
+; Start at position - (w & 3); BLOCK copies C + 1 characters, so the field
+; ends at the position.
     SUB         A,C
     LXI         EA,lcd_contents_line_1_81b4
     EADD        EA,A
@@ -14019,7 +14138,7 @@ lcd_print_number_to_cursor_position_and_update_547c:
     CALL        lcd_load_cursor_position_and_print_number_5433
     JR          lcd_reset_and_update_5470
 
-; Unreachable code?
+; Unreachable.
     DB          40h
     DB          094h
     DB          054h
@@ -14045,8 +14164,8 @@ lcd_print_number_to_cursor_position_and_update_547c:
     DB          055h
 
 ; =============================================================================
-; Tests whether there is a valid cursor position?
-; Skips on return if there should be a cursor?
+; Tests whether the current screen has any cursor positions.
+; Skips on return if lcd_cursor_position_count_8053 is nonzero.
 ; =============================================================================
 ui_should_cursor_be_enabled_5497:
     MOV         B,(lcd_cursor_position_count_8053)
@@ -14080,21 +14199,26 @@ _clear_lcd_buffer_loop_54af:
     POP         HL
 
 ; =============================================================================
-; Load the cursor indexes contained at the start of a string.
+; Loads a string's header: its cursor positions and print-number fields.
 ; string[0]:
-;   0b00000111 = Number of cursor indexes.
-;   0b01110000 = ???
+;   bits 0-2: number of cursor position descriptors (C).
+;   bits 4-6: number of print-number field descriptors (B).
+; Then C cursor descriptors (copied to lcd_cursor_index_positions_81a2), B
+; print-number descriptors (to lcd_print_number_indexes_81a9), then the
+; text. Both are appended to what is already loaded, so line 2's string adds
+; to line 1's. Descriptor format: see lcd_print_number_5436.
+; e.g. str_preset_no: 10h (one field), 2Fh (2 characters ending at 15).
 ;
-;  What follows is one byte each for the cursor indexes...
-;
-;  HL = Pointer to string.
+; HL: Pointer to string.
+; Returns:
+; EA: Pointer to the string's text.
 ; =============================================================================
 lcd_load_cursor_indexes_54b6:
     LDAX        (HL+)
 
 ; Split A into two fields.
-; A = 0b00000111 = No. of cursor indexes.
-; B = 0b01110000.
+; A = bits 0-2: No. of cursor indexes.
+; B = bits 4-6: No. of print-number fields.
     MOV         B,A
     ANI         A,00000111b
     MOV         C,A
@@ -14121,7 +14245,7 @@ lcd_load_cursor_indexes_54b6:
     ADD         A,C
     STAW        (V_OFFSET(lcd_cursor_position_count_8053))
 
-; Copy the cursor index data.
+; Copy the cursor index data. With none, DCR C borrows and skips the BLOCK.
     DMOV        DE,EA
     DCR         C
     BLOCK                                           ; Copy C+1 bytes HL -> DE.
@@ -14136,24 +14260,27 @@ lcd_load_cursor_indexes_54b6:
     ADD         A,B
     STAW        (V_OFFSET(lcd_print_number_position_count_8054))
 
-; Copy...
+; Copy the print-number descriptors, skipped in the same way if none.
     DMOV        DE,EA
     MOV         A,B
     MOV         C,A
     DCR         C
     BLOCK
 
-; ...
+; HL now points at the text.
     DMOV        EA,HL
     RET
 
 ; =============================================================================
-; Copies a string to an arbitrary addess.
+; Copies a string's text to an arbitrary address. Character codes:
+;   00h-0Fh: the custom CGRAM characters, copied as is.
+;   10h-1Eh: skip (code & 0Fh) + 1 positions.
+;   1Fh:     end of string.
+;   20h-FFh: copied as is.
 ;
-; Arguments:
-;  HL = Pointer to source string.
-;  DE = Pointer to destination buffer.
-;  C  = Length.
+; C:  Length.
+; DE: Pointer to destination buffer.
+; HL: Pointer to source string.
 ; =============================================================================
 lcd_string_copy_54e6:
     DMOV        HL,EA
@@ -14215,7 +14342,7 @@ ui_reset_cursor_index_550d:
     MOV         (ui_cursor_index_8055),A
     RET
 
-; Unreachable code?
+; Unreachable.
     DB          043h
     DB          000h
     DB          042h
@@ -14253,14 +14380,13 @@ ui_reset_cursor_index_550d:
     DB          0B8h
 
 ; =============================================================================
-; Seems to cancel the current screen if the same button
-; is pressed twice in succession.
+; Turns the envelope-point LEDs off and shows the patch screen, or the Tone
+; Mix screen in Tone Mix mode.
 ; =============================================================================
 ui_print_patch_or_tone_mix_5537:
     CALL        led_3_all_off_4d09
 
-; Is tone mix active?
-; Skip if bit 3 is set.
+; Skip if Tone Mix is on.
     BIT         FLAGS_8031_TONE_MIX_BIT,(V_OFFSET(perf_mode_flags_8031))
     JRE         ui_print_patch_5541
 
@@ -14273,10 +14399,10 @@ ui_print_patch_or_tone_mix_5537:
 ui_print_patch_5541:
     MVIW        (V_OFFSET(ui_current_screen_8052)),UI_SCREEN_PATCH
 
-; Load preset number?
+; Load the displayed patch index.
     LDAW        (V_OFFSET(patch_index_displayed_8027))
 
-; Skip if patch index >= 64.
+; Skip if it's a Cartridge patch.
     ONI         A,PATCH_FLAGS_CARTRIDGE
     JRE         _is_patch_internal_554f
 
@@ -14285,7 +14411,7 @@ ui_print_patch_5541:
     JRE         _print_patch_5556
 
 _is_patch_internal_554f:
-; Skip if patch number >= 32.
+; Skip if it's an Internal patch. Otherwise it's a preset.
     ONI         A,PATCH_FLAGS_INTERNAL
     JRE         ui_print_preset_5568
 
@@ -14301,7 +14427,6 @@ _print_patch_5556:
 ; Falls-through below.
 
 ; =============================================================================
-; Arguments:
 ; A: Patch number.
 ; =============================================================================
 lcd_print_patch_number_5560:
@@ -14328,7 +14453,7 @@ ui_print_preset_5568:
     POP         V
     JRE         lcd_print_patch_number_5560
 
-; Unreachable code?
+; Unreachable.
     DB          037h
     DB          00Ah
     DB          054h
@@ -14477,7 +14602,7 @@ ui_print_tone_mix_56a6:
     CALL        lcd_print_number_cursor_position_0_542b
 
 ; Test whether the tone-mix patch is in the cartridge.
-    OFFIW       (V_OFFSET(patch_index_tone_mix_8007)),40h
+    OFFIW       (V_OFFSET(patch_index_tone_mix_8007)),PATCH_FLAGS_CARTRIDGE
     JR          _tone_mix_patch_is_in_cartridge_56cd
 
 ; Test whether the tone-mix patch is a preset, or internal.
@@ -14485,7 +14610,7 @@ ui_print_tone_mix_56a6:
 ; Bit 5 set: HL = str_internal_no. Clear: OFFIW skips that LXI, so HL =
 ; str_preset_no_tone_mix. The LXI at _tone_mix_patch_is_in_cartridge_56cd
 ; only loads when reached by the JR above.
-    OFFIW       (V_OFFSET(patch_index_tone_mix_8007)),020h
+    OFFIW       (V_OFFSET(patch_index_tone_mix_8007)),PATCH_FLAGS_INTERNAL
     LXI         HL,str_internal_no
     LXI         HL,str_preset_no_tone_mix
 
@@ -14594,7 +14719,7 @@ input_midi_5763:
     NEIW        (V_OFFSET(ui_current_screen_8052)),UI_SCREEN_MIDI_SOLO_MODE
     JMP         ui_print_patch_or_tone_mix_5537
 
-; Is solo mode active?
+; Skip if Solo mode is on.
     BIT         FLAGS_8031_SOLO_MODE_BIT,(V_OFFSET(perf_mode_flags_8031))
     JMP         ui_midi_basic_reset_cursor_577e
 
@@ -14906,7 +15031,8 @@ _add_8_6c3f:
     NOP
     DI
 
-; Reset the internal UPD933 data buffers?
+; Initialise RAM 80C0h-80CEh (pitch_bend_increment_80c0 onward) from
+; upd933_data_init_7dfe.
     LXI         HL,upd933_data_init_7dfe
     LXI         DE,pitch_bend_increment_80c0
     MVI         C,14
@@ -14914,7 +15040,7 @@ _add_8_6c3f:
 
     CALL        reset_voice_data_table_6c92
     MVI         B,0FFh
-    CALL        voice_resets_8600_array_6d0e
+    CALL        vibrato_lfo_reset_unstepped_6d0e
     CALL        reset_calibrate_pitch_bend_wheel_input_6d3b
     LXI         HL,patch_buffer_edit_8300
     MVI         D,0
@@ -14995,12 +15121,13 @@ _reset_voice_loop_6c9b:
 
     MVI         C,0
 
-; @NOTE: Load edit patch buffer edit octave setting into A?
+; Line flags from the edit patch's PFLAG (line select): a paired select
+; (1+1' or 1+2') sets LINE_PAIRED; USES_LINE_2_PARAMS per the select bit 0.
     MOV         A,(patch_buffer_edit_8300)
-    ONI         A,10b
+    ONI         A,PATCH_PFLAG_LINE_SELECT_PAIRED
     JR          _line_select_single_6cf1
 
-    MVI         C,80h
+    MVI         C,VOICE_INFO_8640_15_LINE_PAIRED
 ; Skip if A & 1 != 0.
     ONI         A,1
     JR          _store_c_in_hl_plus_15_6cf6
@@ -15040,9 +15167,12 @@ _store_c_in_hl_plus_15_6cf6:
     RET
 
 ; =============================================================================
-; B: Unknown flag. 0xFF on reset, 0 otherwise.
+; Resets each channel LFO the last tick did not step (no voice is using it):
+; sign, delay counter, phase and output. Then clears every STEPPED flag ready
+; for the next tick.
+; B: 0 from the main tick; FFh on reset, which resets all four LFOs.
 ; =============================================================================
-voice_resets_8600_array_6d0e:
+vibrato_lfo_reset_unstepped_6d0e:
     LXI         HL,channel_lfo_state_8600
 
     MVI         C,3
@@ -15051,12 +15181,12 @@ _loop_6d13:
     EQI         B,0
     JR          _reset_lfo_entry_6d1c
 
-; Check if this flag is set, if so, clear it below.
+; Stepped since the last tick: keep its state, and clear the flag below.
     OFFI        A,LFO_STATE_8600_0_STEPPED
     JR          _next_lfo_entry_6d2d
 
 _reset_lfo_entry_6d1c:
-    ANI         A,11111110b
+    ANI         A,(~LFO_STATE_8600_0_LFO_NEGATIVE & 0FFh)
     LDEAX       (HL+LFO_STATE_8600_2_DELAY)
     STEAX       (HL+LFO_STATE_8600_8_DELAY_COUNTER)
     LXI         EA,0
@@ -15193,7 +15323,11 @@ _ad_source_total_less_than_137_6da7:
     JRE         _store_measurements_and_exit_6d83
 
 ; =============================================================================
-called_during_irq_6dab:
+; uPD933 IRQ handler (INTF1). Swaps to the alternate registers, masks all
+; interrupts, and services the IRQ only if PB bit 4 (the uPD933's IRQ line,
+; active low) shows one pending.
+; =============================================================================
+upd933_irq_handler_6dab:
     DI
     EXA
     EXX
@@ -15201,7 +15335,7 @@ called_during_irq_6dab:
     PUSH        V
     ORI         MKL,0FFh
     MOV         A,PB
-    ONI         A,10h
+    ONI         A,10h                               ; Skip if no IRQ pending.
     CALL        upd933_check_irq_dca_6dc3
     POP         V
     DI
@@ -15211,6 +15345,13 @@ called_during_irq_6dab:
     EI
     RETI
 
+; =============================================================================
+; Reads one IRQ status byte from the uPD933 (C000h) and dispatches on it. The
+; lowest set bit names the source, and the voice sits just above it:
+;   DCA: 1 | (voice << 1)
+;   DCW: 2 | (voice << 2)
+;   DCO: 4 | (voice << 3)
+; (Matches irq_data() in MAME's upd933.cpp.)
 ; =============================================================================
 upd933_check_irq_dca_6dc3:
 ; Read the IRQ data from the UPD933.
@@ -15230,12 +15371,12 @@ upd933_check_irq_dca_6dc3:
     ONI         A,VOICE_INFO_8640_13_ACTIVE
     RET
 
-; Is this the current DCA env step?
+; C = the DCA envelope's current step.
     LDAX        (HL+VOICE_INFO_8640_17_DCA_ENV_CURRENT_STEP)
     MOV         C,A
 
-; This seems to use 0x8640[voice]+15 to decide whether to load
-; the DCA1 or DCA2 envelope step end value.
+; A = the patch's DCA end step: DCA2's for a voice using line 2 parameters,
+; otherwise DCA1's.
     LDEAX       (HL+VOICE_INFO_8640_5_PTR_TO_PATCH)
     MVI         B,PATCH_DCA1_ENV_STEP_END
 
@@ -15248,9 +15389,12 @@ upd933_check_irq_dca_6dc3:
     DMOV        DE,EA
     LDAX        (DE)
 
-; Does this subtract the current env step from the end?
+; Skip if the current step has reached the end step. Otherwise, go on to
+; the next step.
     SUBNB       C,A
-    JRE         irq_dca_update_env_step_maybe_6e73
+    JRE         upd933_irq_dca_next_env_step_6e73
+
+; The DCA envelope has ended: the voice is no longer active.
 
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     ANI         A,~VOICE_INFO_8640_13_ACTIVE
@@ -15284,6 +15428,8 @@ upd933_check_irq_dca_6dc3:
     OFFI        A,VOICE_INFO_8640_13_ACTIVE
     JRE         _mute_irq_voice_and_exit_6e66
 
+; The pair's lead is its even-numbered voice (pairs are n and n XOR 5, so
+; one of each is even): if the partner is even, it becomes the lead.
     DW 00AFh   ;    LDAX        (HL+VOICE_INFO_8640_0_VOICE_NUMBER)
     ONI         A,1
     SHLD        (pointer_to_voice_group_lead_80e1)
@@ -15293,7 +15439,8 @@ _check_tone_mix_partner_6e2e:
     ONI         A,VOICE_INFO_8640_15_TONE_MIX
     JRE         _start_group_note_on_6e5e
 
-; Test this voice number?
+; Move to the Tone Mix partner. Bit 1 of the voice number tells the tones
+; apart: clear for tone A (voices 0,1,4,5), set for tone B (2,3,6,7).
     LDEAX       (HL+VOICE_INFO_8640_3_PTR_TO_TONE_MIX_VOICE)
     DMOV        HL,EA
     DW 00AFh   ;    LDAX        (HL+VOICE_INFO_8640_0_VOICE_NUMBER)
@@ -15339,9 +15486,12 @@ _mute_irq_voice_and_exit_6e66:
     RET
 
 ; =============================================================================
+; A DCA envelope step has arrived. If the voice was waiting for sustain, mark
+; it sustained; otherwise advance to the next step. Then write the step out.
+; The DCW and DCO paths below do the same.
 ; HL: 0x8640[voice]
 ; =============================================================================
-irq_dca_update_env_step_maybe_6e73:
+upd933_irq_dca_next_env_step_6e73:
     LDAX        (HL+VOICE_INFO_8640_16_ENV_SUSTAIN_FLAGS)
     ONI         A,VOICE_INFO_8640_16_DCA_SUSTAIN_PENDING
     JR          _increment_current_env_step_6e7d
@@ -15439,9 +15589,9 @@ upd933_data_dca_step_mute_6ecb:
     DB          80h
 
 ; =============================================================================
+; D:  Voice index (0-7).
+; E:  uPD933 note (MIDI note - 7).
 ; HL: Channel Info (0x8100).
-; D: Voice #?
-; E:?
 ; =============================================================================
 upd933_note_on_allow_porta_6ece:
 ; @NOTE: Instruction stacking: entered here, A = 0 and the MVI A,010h at
@@ -15450,11 +15600,13 @@ upd933_note_on_allow_porta_6ece:
 ; Falls-through below.
 
 ; =============================================================================
-; Note on (no portamento). D = voice, E = uPD933 note (MIDI-7). Damps any
-; still-sounding voice in the group (upd933_note_on_damp_voice_if_active_6f22);
-; if none were busy the note starts now (upd933_start_note_on_voice_group_6f5f),
-; otherwise the DCA IRQ starts it once damping ends.
-; HL: Channel Info (0x8100)
+; Note on (no portamento). Damps any still-sounding voice in the group
+; (upd933_note_on_damp_voice_if_active_6f22); if none were busy the note starts
+; now (upd933_start_note_on_voice_group_6f5f), otherwise the DCA IRQ starts it
+; once damping ends.
+; D:  Voice index (0-7).
+; E:  uPD933 note (MIDI note - 7).
+; HL: Channel Info (0x8100).
 ; =============================================================================
 upd933_note_on_no_porta_6ed0:
     MVI         A,010h
@@ -15466,7 +15618,7 @@ upd933_note_on_no_porta_6ed0:
     ANI         A,00000111b
     CALL        voice_get_pointer_to_voice_data_for_voice_number_7cf8
     CALL        clear_voice_counter_index_d_7d83
-    ANIW        (V_OFFSET(voice_group_flags_80e5)),11110111b
+    ANIW        (V_OFFSET(voice_group_flags_80e5)),(~FLAGS_80E5_START_DEFERRED & 0FFh)
 
 ; Mask all interrupts.
     MOV         A,MKL
@@ -15509,7 +15661,9 @@ _restore_interrupts_start_group_6f19:
 ; Restore interrupt state.
     POP         V
     MOV         MKL,A
-    BIT         3,(V_OFFSET(voice_group_flags_80e5))
+; Start the group now, unless a voice is being damped first: then the DCA
+; IRQ starts it.
+    BIT         FLAGS_80E5_START_DEFERRED_BIT,(V_OFFSET(voice_group_flags_80e5))
     CALL        upd933_start_note_on_voice_group_6f5f
     RET
 
@@ -15532,7 +15686,7 @@ upd933_note_on_damp_voice_if_active_6f22:
 
 _voice_active_start_damp_6f31:
     PUSH        HL
-    ORIW        (V_OFFSET(voice_group_flags_80e5)),8
+    ORIW        (V_OFFSET(voice_group_flags_80e5)),FLAGS_80E5_START_DEFERRED
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
     ORI         A,VOICE_INFO_8640_13_RETRIGGER_PENDING
     STAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
@@ -15576,7 +15730,7 @@ upd933_start_note_on_voice_group_6f5f:
     PUSH        V
     ORI         MKL,0FFh
 
-    ANIW        (V_OFFSET(voice_group_flags_80e5)),11111000b
+    ANIW        (V_OFFSET(voice_group_flags_80e5)),(~(FLAGS_80E5_LINE_PAIR | FLAGS_80E5_TONE_MIX | FLAGS_80E5_TONE_MIX_LINE_PAIR) & 0FFh)
     SHLD        (pointer_to_current_voice_data_80d9)
     CALL        voice_calc_note_on_pitch_7068
     CALL        upd933_write_voice_frequency_71d1
@@ -15586,7 +15740,7 @@ upd933_start_note_on_voice_group_6f5f:
     JR          _is_tone_mix_enabled_6f8a
 
 ; Line is paired.
-    ORIW        (V_OFFSET(voice_group_flags_80e5)),1
+    ORIW        (V_OFFSET(voice_group_flags_80e5)),FLAGS_80E5_LINE_PAIR
     PUSH        HL
     LDEAX       (HL+VOICE_INFO_8640_1_PTR_TO_LINE_PAIR_VOICE)
     DMOV        HL,EA
@@ -15600,7 +15754,7 @@ _is_tone_mix_enabled_6f8a:
     ONI         A,VOICE_INFO_8640_15_TONE_MIX
     JRE         _clear_phase_accumulators_6fb9
 
-    ORIW        (V_OFFSET(voice_group_flags_80e5)),2
+    ORIW        (V_OFFSET(voice_group_flags_80e5)),FLAGS_80E5_TONE_MIX
     PUSH        HL
     LDEAX       (HL+VOICE_INFO_8640_3_PTR_TO_TONE_MIX_VOICE)
     DMOV        HL,EA
@@ -15612,7 +15766,7 @@ _is_tone_mix_enabled_6f8a:
     ONI         A,VOICE_INFO_8640_15_LINE_PAIRED
     JR          _pop_voice_ptr_6fb8
 
-    ORIW        (V_OFFSET(voice_group_flags_80e5)),100b
+    ORIW        (V_OFFSET(voice_group_flags_80e5)),FLAGS_80E5_TONE_MIX_LINE_PAIR
     LDEAX       (HL+VOICE_INFO_8640_1_PTR_TO_LINE_PAIR_VOICE)
     DMOV        HL,EA
     SHLD        (pointer_to_tone_mix_line_pair_voice_80df)
@@ -15624,21 +15778,21 @@ _pop_voice_ptr_6fb8:
 
 _clear_phase_accumulators_6fb9:
     CALL        upd933_clear_voice_phase_accumulator_71c9
-    BIT         0,(V_OFFSET(voice_group_flags_80e5))
+    BIT         FLAGS_80E5_LINE_PAIR_BIT,(V_OFFSET(voice_group_flags_80e5))
     JR          _clear_phase_tone_mix_voice_6fc6
 
     LHLD        (pointer_to_line_pair_voice_80db)
     CALL        upd933_clear_voice_phase_accumulator_71c9
 
 _clear_phase_tone_mix_voice_6fc6:
-    BIT         1,(V_OFFSET(voice_group_flags_80e5))
+    BIT         FLAGS_80E5_TONE_MIX_BIT,(V_OFFSET(voice_group_flags_80e5))
     JR          _clear_phase_tone_mix_line_pair_6fd0
 
     LHLD        (pointer_to_tone_mix_voice_80dd)
     CALL        upd933_clear_voice_phase_accumulator_71c9
 
 _clear_phase_tone_mix_line_pair_6fd0:
-    BIT         2,(V_OFFSET(voice_group_flags_80e5))
+    BIT         FLAGS_80E5_TONE_MIX_LINE_PAIR_BIT,(V_OFFSET(voice_group_flags_80e5))
     JR          _activate_and_write_dca_steps_6fda
 
     LHLD        (pointer_to_tone_mix_line_pair_voice_80df)
@@ -15649,7 +15803,7 @@ _activate_and_write_dca_steps_6fda:
     CALL        voice_set_active_clear_env_flags_705d
     CALL        upd933_write_dca_env_step_71dc
 
-    BIT         0,(V_OFFSET(voice_group_flags_80e5))
+    BIT         FLAGS_80E5_LINE_PAIR_BIT,(V_OFFSET(voice_group_flags_80e5))
     JR          _activate_tone_mix_voice_6ff1
 
     LHLD        (pointer_to_line_pair_voice_80db)
@@ -15657,14 +15811,14 @@ _activate_and_write_dca_steps_6fda:
     CALL        upd933_write_dca_env_step_71dc
 
 _activate_tone_mix_voice_6ff1:
-    BIT         1,(V_OFFSET(voice_group_flags_80e5))
+    BIT         FLAGS_80E5_TONE_MIX_BIT,(V_OFFSET(voice_group_flags_80e5))
     JR          _activate_tone_mix_line_pair_6ffe
 
     LHLD        (pointer_to_tone_mix_voice_80dd)
     CALL        voice_set_active_clear_env_flags_705d
     CALL        upd933_write_dca_env_step_71dc
 _activate_tone_mix_line_pair_6ffe:
-    BIT         2,(V_OFFSET(voice_group_flags_80e5))
+    BIT         FLAGS_80E5_TONE_MIX_LINE_PAIR_BIT,(V_OFFSET(voice_group_flags_80e5))
     JR          _write_dcw_steps_700b
 
     LHLD        (pointer_to_tone_mix_line_pair_voice_80df)
@@ -15674,20 +15828,20 @@ _activate_tone_mix_line_pair_6ffe:
 _write_dcw_steps_700b:
     LHLD        (pointer_to_current_voice_data_80d9)
     CALL        upd933_write_dcw_env_step_7253
-    BIT         0,(V_OFFSET(voice_group_flags_80e5))
+    BIT         FLAGS_80E5_LINE_PAIR_BIT,(V_OFFSET(voice_group_flags_80e5))
     JR          _write_dcw_step_tone_mix_voice_701c
 
     LHLD        (pointer_to_line_pair_voice_80db)
     CALL        upd933_write_dcw_env_step_7253
 
 _write_dcw_step_tone_mix_voice_701c:
-    BIT         1,(V_OFFSET(voice_group_flags_80e5))
+    BIT         FLAGS_80E5_TONE_MIX_BIT,(V_OFFSET(voice_group_flags_80e5))
     JR          _write_dcw_step_tone_mix_line_pair_7026
 
     LHLD        (pointer_to_tone_mix_voice_80dd)
     CALL        upd933_write_dcw_env_step_7253
 _write_dcw_step_tone_mix_line_pair_7026:
-    BIT         2,(V_OFFSET(voice_group_flags_80e5))
+    BIT         FLAGS_80E5_TONE_MIX_LINE_PAIR_BIT,(V_OFFSET(voice_group_flags_80e5))
     JR          _write_dco_steps_7030
 
     LHLD        (pointer_to_tone_mix_line_pair_voice_80df)
@@ -15696,21 +15850,21 @@ _write_dcw_step_tone_mix_line_pair_7026:
 _write_dco_steps_7030:
     LHLD        (pointer_to_current_voice_data_80d9)
     CALL        upd933_write_dco_env_step_72d4
-    BIT         0,(V_OFFSET(voice_group_flags_80e5))
+    BIT         FLAGS_80E5_LINE_PAIR_BIT,(V_OFFSET(voice_group_flags_80e5))
     JR          _write_dco_step_tone_mix_voice_7041
 
     LHLD        (pointer_to_line_pair_voice_80db)
     CALL        upd933_write_dco_env_step_72d4
 
 _write_dco_step_tone_mix_voice_7041:
-    BIT         1,(V_OFFSET(voice_group_flags_80e5))
+    BIT         FLAGS_80E5_TONE_MIX_BIT,(V_OFFSET(voice_group_flags_80e5))
     JR          _write_dco_step_tone_mix_line_pair_704b
 
     LHLD        (pointer_to_tone_mix_voice_80dd)
     CALL        upd933_write_dco_env_step_72d4
 
 _write_dco_step_tone_mix_line_pair_704b:
-    BIT         2,(V_OFFSET(voice_group_flags_80e5))
+    BIT         FLAGS_80E5_TONE_MIX_LINE_PAIR_BIT,(V_OFFSET(voice_group_flags_80e5))
     JR          _restore_interrupts_and_exit_7055
 
     LHLD        (pointer_to_tone_mix_line_pair_voice_80df)
@@ -15790,7 +15944,7 @@ _check_vibrato_7092:
     EI
     DMOV        DE,EA
     POP         EA
-    OFFI        A,1
+    OFFI        A,LFO_STATE_8600_0_LFO_NEGATIVE
     JR          _vibrato_polarity_is_negative_70ab
 
     CALL        add_de_to_ea_clamp_at_ffff_0245
@@ -15800,7 +15954,8 @@ _vibrato_polarity_is_negative_70ab:
     CALL        subtract_de_from_ea_clamp_at_0_024b
 
 _clamp_and_double_pitch_70ae:
-; Clamp at max frequency?
+; Clamp the 8.8 pitch below note 71h (at 7100h), then double it into the
+; uPD933's 7.9 pitch word.
     MOV         A,EAH
     LTI         A,071h
     LXI         EA,07100h
@@ -15809,7 +15964,7 @@ _clamp_and_double_pitch_70ae:
     CALL        add_de_to_ea_clamp_at_ffff_0245
     STEAX       (HL+VOICE_INFO_8640_11_UPD933_PITCH)
 
-; Reset envelope steps?
+; Start all three envelopes from step 0.
     MVI         A,0
     STAX        (HL+VOICE_INFO_8640_17_DCA_ENV_CURRENT_STEP)
     STAX        (HL+VOICE_INFO_8640_18_DCW_ENV_CURRENT_STEP)
@@ -15817,11 +15972,10 @@ _clamp_and_double_pitch_70ae:
     RET
 
 ; =============================================================================
-; +0C <- |A-C|; request glide down if A<C else up. A = new note, C = previous
-; note.
+; +0C <- |A-C|; request glide down if A<C else up.
+; A:  Incoming note number.
+; C:  Previous note number.
 ; HL: Voice data (0x8640[voice]).
-; A: Note# incoming.
-; C: Note# prev.
 ; =============================================================================
 porta_store_note_distance_and_direction_70c4:
     GTA         C,A ; Skip if C > A.
@@ -15841,9 +15995,10 @@ _incoming_note_higher_70d0:
     RET
 
 ; =============================================================================
-; HL: voice. Note-on pitch setup: glide (porta_setup_glide_if_enabled_70dd)
-; unless intein_intad_pending_flag_80ea bit 4 says this note-on has no
-; portamento; computes +1E/+20 and key follow.
+; Note-on pitch setup: glide (porta_setup_glide_if_enabled_70dd) unless
+; intein_intad_pending_flag_80ea bit 4 says this note-on has no portamento;
+; computes +1E/+20 and key follow.
+; HL: Voice data (0x8640[voice]).
 ; =============================================================================
 voice_setup_note_pitch_70d8:
     OFFIW       (V_OFFSET(intein_intad_pending_flag_80ea)),010h
@@ -15876,7 +16031,7 @@ porta_setup_glide_if_enabled_70dd:
     STAX        (HL+VOICE_INFO_8640_E_ACCUMULATOR_LSB)
     STAX        (HL+VOICE_INFO_8640_F_ACCUMULATOR_MSB)
     STAX        (HL+VOICE_INFO_8640_10_ACC_HIGH)
-    ; Pop and clamp note distance?
+; A = the note distance, clamped at 7Fh.
     POP         V
     LTI         A,7Fh
     MVI         A,7Fh
@@ -15887,7 +16042,7 @@ porta_setup_glide_if_enabled_70dd:
 ; +22 (fraction). If the distance fits in one step, snap instead. Common tail:
 ; +1E/+20 = start/target pitch (note<<8 +/- tune offset +1C), +26/+27 = DCA/DCW
 ; key follow from key_follow_scaling_curve_03c1.
-; BC: Portamento increment?
+; BC: Portamento rate (portamento_freq_increment_80cd).
 ; HL: Voice data (0x8640[voice]).
 ; =============================================================================
 porta_calc_glide_increment_7103:
@@ -16013,7 +16168,7 @@ porta_request_glide_down_719b:
 porta_request_glide_up_71a1:
     DI
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ANI         A,11111001b
+    ANI         A,(~VOICE_INFO_8640_13_GLIDE_REQUEST_MASK & 0FFh)
     ORI         A,VOICE_INFO_8640_13_GLIDE_REQUEST_UP
     JR          _store_flag_71b0
 
@@ -16024,7 +16179,7 @@ porta_request_glide_up_71a1:
 porta_request_glide_stop_71a9:
     DI
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
-    ANI         A,11111001b
+    ANI         A,(~VOICE_INFO_8640_13_GLIDE_REQUEST_MASK & 0FFh)
     ORI         A,VOICE_INFO_8640_13_GLIDE_REQUEST_STOP
 
 _store_flag_71b0:
@@ -16034,8 +16189,8 @@ _store_flag_71b0:
 
 ; =============================================================================
 ; Computes the full 24-bit product of A × BC.
-; A:  Pitch distance (0x00–0x7F)?
-; BC: Portamento increment.
+; A:  Note distance (00h-7Fh).
+; BC: Portamento rate (portamento_freq_increment_80cd).
 ; Returns:
 ; EA: Low 16 bits.
 ; A:  High 8 bits.
@@ -16084,7 +16239,10 @@ upd933_clear_voice_phase_accumulator_71c9:
     JMP         upd933_write_data_in_ea_to_reg_in_c_at_voice_idx_in_hl_733f
 
 ; =============================================================================
-; Appears to load the current voice frequency, and write it?
+; Writes the voice's pitch word (+11/+12) to its uPD933 pitch register.
+; The uPD933 takes the high byte first (MAME: (data[1] << 8) | data[2]), and
+; upd933_write_register_in_c_voice_a_data_in_ea_0218 sends EAL first, so the
+; little-endian word is loaded byte-swapped into EA.
 ;
 ; HL: Voice info 0x8640[voice]
 ; =============================================================================
@@ -16161,14 +16319,14 @@ upd933_write_dca_env_step_71dc:
 
     MOV         C,A
     LDAX        (DE+VOICE_INFO_8640_16_ENV_SUSTAIN_FLAGS)
-    ONI         A,010h
+    ONI         A,VOICE_INFO_8640_16_DCA_ENV_SUSTAINED
     JR          _sustain_not_yet_reached_7239
 
     ORI         C,80h
     JR          _dca_sustain_flags_done_723d
 
 _sustain_not_yet_reached_7239:
-    ORI         A,1
+    ORI         A,VOICE_INFO_8640_16_DCA_SUSTAIN_PENDING
     STAX        (DE+VOICE_INFO_8640_16_ENV_SUSTAIN_FLAGS)
 _dca_sustain_flags_done_723d:
     MOV         A,C
@@ -16185,7 +16343,7 @@ _check_dca_end_step_723e:
     MOV         EAL,A
     MVI         A,0
 _write_dca_step_724f:
-    MVI         C,0
+    MVI         C,UPD933_DCA_STEP
     JRE         _write_env_step_register_733c
 
 ; =============================================================================
@@ -16255,14 +16413,14 @@ _check_dcw_sustain_72a2:
 
     MOV         C,A
     LDAX        (DE+VOICE_INFO_8640_16_ENV_SUSTAIN_FLAGS)
-    ONI         A,020h
+    ONI         A,VOICE_INFO_8640_16_DCW_ENV_SUSTAINED
     JR          _sustain_not_yet_reached_72b1
 
     ORI         C,80h
     JR          _dcw_sustain_flags_done_72b5
 
 _sustain_not_yet_reached_72b1:
-    ORI         A,2
+    ORI         A,VOICE_INFO_8640_16_DCW_SUSTAIN_PENDING
     STAX        (DE+VOICE_INFO_8640_16_ENV_SUSTAIN_FLAGS)
 _dcw_sustain_flags_done_72b5:
     MOV         A,C
@@ -16289,7 +16447,7 @@ _check_dcw_end_step_72b6:
 _dcw_end_level_7_72ce:
     MVI         A,087h
 _write_dcw_step_72d0:
-    MVI         C,020h
+    MVI         C,UPD933_DCW_STEP
     JRE         _write_env_step_register_733c
 
 ; =============================================================================
@@ -16322,15 +16480,14 @@ upd933_write_dco_env_step_72d4:
     POP         DE
 ; HL = pointer to DCO Env step 1 rate.
 ; A = DCO Env step end.
-; B = Current step?
+; B = the DCO envelope's current step.
     DMOV        HL,EA
     LDAX        (HL+)
-; Is End step > Current step?
+; Clamp the current step at the end step.
     GTA         A,B
-; Set step to the end.
     MOV         B,A
+; C = 80h if this is the end step, else 0.
     MVI         C,0
-; Is End step = Current step?
     NEA         A,B
     MVI         C,80h
 
@@ -16366,14 +16523,14 @@ _check_dco_sustain_731a:
 
     MOV         C,A
     LDAX        (DE+VOICE_INFO_8640_16_ENV_SUSTAIN_FLAGS)
-    ONI         A,40h
+    ONI         A,VOICE_INFO_8640_16_DCO_ENV_SUSTAINED
     JR          _sustain_step_arm_irq_732a
 
     ORI         C,80h
     JR          _dco_sustain_flags_done_732e
 
 _sustain_step_arm_irq_732a:
-    ORI         A,04h
+    ORI         A,VOICE_INFO_8640_16_DCO_SUSTAIN_PENDING
     STAX        (DE+VOICE_INFO_8640_16_ENV_SUSTAIN_FLAGS)
 _dco_sustain_flags_done_732e:
     MOV         A,C
@@ -16387,7 +16544,7 @@ _check_dco_end_step_732f:
     MOV         EAL,A
     MVI         A,80h
 _write_dco_step_733a:
-    MVI         C,10h
+    MVI         C,UPD933_DCO_STEP
 
 _write_env_step_register_733c:
     MOV         EAH,A
@@ -16414,8 +16571,9 @@ upd933_write_data_in_ea_to_reg_in_c_at_voice_idx_in_hl_733f:
     RET
 
 ; =============================================================================
-; D: voice. Cancels its delayed note-off and fast-fades it (and partners) to
+; Cancels the voice's delayed note-off and fast-fades it (and partners) to
 ; silence (damp flag -> voice_dca_damp_7762).
+; D: Voice index.
 ; =============================================================================
 voice_damp_voice_d_734d:
     CALL        clear_voice_counter_index_d_7d83
@@ -16469,6 +16627,7 @@ voice_end_envelopes_voice_d_736e:
 ; For each voice in voice_bitmask_80d4 (from voice A) and its line-pair /
 ; tone-mix partners: release envelopes (voice_release_envelopes_73d4), then
 ; voice_end_glide_if_solo_tone_mix_73c7.
+; A: Voice index to start from.
 ; =============================================================================
 voice_end_envelopes_bitmask_7376:
     CALL        voice_get_pointer_to_voice_data_for_voice_number_7cf8
@@ -16900,7 +17059,7 @@ _even_paired_voice_add_detune_7548:
     MOV         EAH,A
     LDAX        (HL+PATCH_DETUNE_POLARITY)
     MVI         H,0
-; Test if detune polarity is negative?
+; Skip if the detune polarity is negative.
     ONI         A,1
     JR          _detune_positive_7567
 
@@ -16949,12 +17108,12 @@ _apply_octave_757e:
 ; Load patch PFLAG.
     DW 00AFh   ;    LDAX        (HL+PATCH_PFLAG)
     ANI         A,PATCH_PFLAG_OCTAVE_MASK
-; Is octave setting 1?
-    OFFI        A,04h
+; Skip unless the octave is +1.
+    OFFI        A,PATCH_PFLAG_OCTAVE_UP
     JR          _octave_setting_is_1_7597
 
-; Is octave setting -1?
-    ONI         A,8
+; Skip if the octave is -1. Otherwise it is 0: no change.
+    ONI         A,PATCH_PFLAG_OCTAVE_DOWN
     JRE         _store_tuning_offset_75b3
 
 ; Octave setting is -1.
@@ -17068,8 +17227,8 @@ _store_group_bitmask_7600:
     RETS
 
 ; =============================================================================
-; HL: voice becoming line-paired. Even voice: copy +0A (note) to its line-pair
-; partner.
+; For an even voice, copies +0A (note) to its line-pair partner.
+; HL: Voice data of the voice becoming line-paired.
 ; =============================================================================
 voice_copy_note_target_to_line_pair_7608:
     PUSH        V
@@ -17089,8 +17248,9 @@ _restore_and_exit_7617:
     RET
 
 ; =============================================================================
-; D: channel. Loads channel D's stored patch onto its Solo voice pair (LFO block
-; D), then damps that pair unless live-editing.
+; Loads channel D's stored patch onto its Solo voice pair (LFO block D), then
+; damps that pair unless live-editing.
+; D: Channel index.
 ; =============================================================================
 voice_load_solo_channel_patch_761b:
     PUSH        DE
@@ -17577,8 +17737,10 @@ _move_to_next_voice_782d:
     RET
 
 ; =============================================================================
-; D: voice, E: uPD933 note. Legato portamento: re-target the glide of the voice
-; and its partners to E (no envelope retrigger). MAME-verified.
+; Legato portamento: re-targets the glide of the voice and its partners to E
+; (no envelope retrigger). MAME-verified.
+; D: Voice index.
+; E: uPD933 note.
 ; =============================================================================
 voice_porta_glide_group_to_new_note_7842:
     MOV         A,E
@@ -17625,8 +17787,9 @@ _restore_interrupt_masking_and_exit_7874:
 ; Solo legato: re-targets this voice's portamento glide to the note in
 ; voice_incoming_note_80d6, starting from wherever the current glide has got to
 ; (handles direction reversal by mirroring the accumulator). If a retrigger is
-; pending (+13 bit 3) only the pending note (+09) is replaced.
-; HL: Voice data. Interrupts masked by caller.
+; pending (+13 bit 3) only the pending note (+09) is replaced. Interrupts are
+; masked by the caller.
+; HL: Voice data.
 ; =============================================================================
 voice_porta_glide_to_new_note_7878:
     LDAX        (HL+VOICE_INFO_8640_13_STATE_FLAGS)
@@ -17649,8 +17812,7 @@ _no_retrigger_pending_788c:
     OFFI        A,VOICE_INFO_8640_14_PORTA
     JR          _porta_flag_set_7899
 
-; Porta flag not set?
-; Sets porta flag?
+; PORTA is clear: set it, and start a new glide from the current target.
     LDAX        (HL+VOICE_INFO_8640_14_PITCH_MOD_FLAGS)
     ORI         A,VOICE_INFO_8640_14_PORTA
     STAX        (HL+VOICE_INFO_8640_14_PITCH_MOD_FLAGS)
@@ -17785,15 +17947,18 @@ voice_portamento_off_all_7934:
     MVI         D,5
 
 ; =============================================================================
-; Portamento off for voice group D (Solo channel). Falls through from 7934 with
-; D=5.
+; Portamento off for voice group D (Solo channel). voice_portamento_off_all_7934
+; falls through with D = 5.
 ; =============================================================================
 voice_portamento_off_channel_7936:
     MVI         C,0
 
-; C: 10h = portamento on, 0 = off. D: voice group (see
-; voice_group_set_bitmask_75f5). B = AND keep-mask 09h (vibrato, pitch-bend
-; bits).
+; =============================================================================
+; Sets or clears the portamento flag on a voice group, keeping the vibrato and
+; pitch-bend bits (AND keep-mask 09h, in B).
+; C: 10h = portamento on, 0 = off.
+; D: Voice group (see voice_group_set_bitmask_75f5).
+; =============================================================================
 voice_set_portamento_flag_7938:
     MVI         B,9
     PUSH        BC
@@ -17866,11 +18031,13 @@ voice_vibrato_off_channel_7976:
     MVI         C,0
 
 ; =============================================================================
-; C: 1 = vibrato on, 0 = off. D: voice group (see voice_group_set_bitmask_75f5).
-; B = AND keep-mask 18h (pitch-bend, porta bits).
+; Sets or clears the vibrato flag on a voice group, keeping the pitch-bend and
+; porta bits (AND keep-mask 18h, in B).
+; C: 1 = vibrato on, 0 = off.
+; D: Voice group (see voice_group_set_bitmask_75f5).
 ; =============================================================================
 voice_set_vibrato_flag_7978:
-    MVI         B,11000b
+    MVI         B,(VOICE_INFO_8640_14_PORTA | VOICE_INFO_8640_14_PITCH_BEND_ENABLED)
     PUSH        BC
     CALL        voice_group_set_bitmask_75f5
     NOP
@@ -17884,7 +18051,7 @@ _voice_loop_7983:
     DI
     CALL        voice_set_vibrato_flag_79af
 
-; Is odd voice number?
+; For an even voice, a line pair's lead, also set its partner.
     DW 00AFh   ;    LDAX        (HL+VOICE_INFO_8640_0_VOICE_NUMBER)
     OFFI        A,1
     JR          _enable_irq_move_to_next_voice_799c
@@ -17916,10 +18083,10 @@ _move_to_next_voice_799d:
     RET
 
 ; =============================================================================
-; B: AND mask: bits to keep (zero bits are cleared).
-; C: OR mask: bits to set.
-; HL: 0x8640[voice]
 ; Flags a pitch resend (+15 bit 5).
+; B:  AND mask: bits to keep (zero bits are cleared).
+; C:  OR mask: bits to set.
+; HL: 0x8640[voice].
 ; =============================================================================
 voice_set_vibrato_flag_79af:
     LDAX        (HL+VOICE_INFO_8640_14_PITCH_MOD_FLAGS)
@@ -17933,11 +18100,11 @@ voice_set_vibrato_flag_79af:
     RET
 
 ; =============================================================================
-; B: AND mask: bits to keep (zero bits are cleared).
-; C: OR mask: bits to set.
-; HL: Pointer to voice info.
 ; If C == 0 (porta off), sets +13 bit 6 so the next tick finishes any glide
 ; immediately.
+; B:  AND mask: bits to keep (zero bits are cleared).
+; C:  OR mask: bits to set.
+; HL: Pointer to voice info.
 ; =============================================================================
 voice_set_portamento_flag_79be:
     LDAX        (HL+VOICE_INFO_8640_14_PITCH_MOD_FLAGS)
@@ -17981,10 +18148,10 @@ _bend_range_zero_79ec:
     JR          _store_and_exit_79e2
 
 ; =============================================================================
-; EA: key transpose + master tune, sign-magnitude (bit 15 = negative). Stores
-; the magnitude in upd933_data_master_tune_80ca, the sign in
+; Stores the magnitude in upd933_data_master_tune_80ca, the sign in
 ; FLAGS_80C8_MASTER_TUNE_NEGATIVE, and recomputes every voice's tuning
 ; (voice_update_tuning_offset_752a).
+; EA: Key transpose + master tune, sign-magnitude (bit 15 = negative).
 ; =============================================================================
 tuning_apply_to_all_voices_79f0:
     DMOV        DE,EA
@@ -17996,14 +18163,14 @@ tuning_apply_to_all_voices_79f0:
     ORIW        (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_MASTER_TUNE_NEGATIVE
     SDED        (upd933_data_master_tune_80ca)
 
-; Loops over each voice?
+; Loop over all 8 voices.
     MVIW        (V_OFFSET(voice_number_80d3)),0
     LXI         HL,voice_data_table_8640
 
 _process_voice_loop_7a07:
     CALL        voice_update_tuning_offset_752a
 
-; Add 0x28 to L to move to next voice?
+; Add 0x28 to L to move to the next voice.
 ; If this carries, add 1 to H.
     ADINC       L,28h
     ADI         H,1
@@ -18078,8 +18245,8 @@ _run_short_routine_7a55:
     JMP         _exit_7ced
 
 _run_full_routine_7a5d:
-; A = 5 if not in solo mode.
-; Otherwise currently selected solo midi voice.
+; D = voice group (see voice_group_set_bitmask_75f5): the selected Solo
+; channel (0-3) in Solo mode, otherwise 5, all voices.
     LDAW        (V_OFFSET(currently_selected_solo_midi_channel_8025))
     ONIW        (V_OFFSET(perf_mode_flags_8031)),FLAGS_8031_SOLO_MODE
     MVI         A,5
@@ -18092,9 +18259,8 @@ _run_full_routine_7a5d:
     LDAW        (V_OFFSET(pitch_bend_input_80cc))
     MOV         EAL,A
 
-; Read latest pitch bend value.
-; Add to EA, then halve.
-; Is this an averaging mechanism?
+; Read the wheel (AN1, A/D result CR1), and smooth it with a two-sample
+; running average: (previous + new) / 2.
     MOV         A,CR1
     EADD        EA,A
     DSLR        EA
@@ -18115,8 +18281,8 @@ _run_full_routine_7a5d:
     MVI         A,0
     STAW        (V_OFFSET(midi_pitch_bend_incoming_value_804b))
 
-; Test whether the pitch bend wheel has changed by more than 2?
-; This will filter out any spurious signals.
+; Has the wheel moved more than 2 from the current bend value? This dead
+; band filters out jitter.
     LDAW        (V_OFFSET(pitch_bend_value_current_80f0))
     MOV         C,A
     MOV         A,B
@@ -18144,7 +18310,8 @@ _pitch_bend_wheel_inactive_7a9d:
     JRE         _wheel_smooth_and_send_midi_bend_7ac9
 
 _reset_pitch_bend_value_7aa5:
-; Is the pitch bend already at its initial value?
+; The wheel is centred. If the bend has not yet returned to the initial
+; value, return it there; once it has, MIDI pitch bend takes over.
     LDAW        (V_OFFSET(pitch_bend_value_current_80f0))
     NEAW        (V_OFFSET(pitch_bend_value_initial_80eb))
     JR          _convert_incoming_midi_pitch_bend_value_7ab0
@@ -18272,7 +18439,7 @@ _update_voice_pitches_7b41:
 ; Unmask (enable) INT1.
     ANI         MKL,~MKL_MK1
     MVI         B,0
-    CALL        voice_resets_8600_array_6d0e
+    CALL        vibrato_lfo_reset_unstepped_6d0e
 
 ; Per-tick pitch loop over all 8 voices (glide, bend, vibrato, pitch resend);
 ; voice_number_80d5 counts voices and BIT 3 ends the loop.
@@ -18359,7 +18526,8 @@ _glide_finished_7bab:
 _glide_offset_pitch_7bba:
     LDEAX       (HL+VOICE_INFO_8640_F_ACCUMULATOR_MSB)
     DMOV        DE,EA
-; Is this loading the pitch?
+; EA = the pitch the glide started from. The code below offsets it by the
+; accumulator (DE), toward the target.
     LDEAX       (HL+VOICE_INFO_8640_1E_PITCH_WORD_PREV)
 
     OFFI        B,VOICE_INFO_8640_15_PORTA_DESCENDING
@@ -18456,7 +18624,9 @@ _lfo_delay_elapsed_7c2f:
     DMOV        DE,EA
     LDEAX       (HL+LFO_STATE_8600_4_RATE)
 
-; Is this testing the polarity of something?
+; Bit 15 of the phase marks the second half-cycle. Advance the phase by the
+; rate, but stop at the end of each half: 8000h for the first, a wrap to 0
+; for the second, so each half-cycle starts exactly.
     OFFI        D,80h
     JR          _lfo_phase_second_half_7c44
 
@@ -18546,7 +18716,7 @@ _scale_lfo_value_7c8e:
     STEAX       (HL+LFO_STATE_8600_C_OUTPUT)
 
     DW 00AFh   ;    LDAX        (HL+LFO_STATE_8600_0_FLAGS)
-    ANI         A,0FEh
+    ANI         A,(~LFO_STATE_8600_0_LFO_NEGATIVE & 0FFh)
     OFFIW       (V_OFFSET(pitch_flags_80c8)),FLAGS_80C8_LFO_NEGATIVE
     ORI         A,LFO_STATE_8600_0_LFO_NEGATIVE
     DW 00BFh   ;    STAX        (HL+LFO_STATE_8600_0_FLAGS)
@@ -18558,7 +18728,7 @@ _load_lfo_output_7caa:
     DMOV        DE,EA
     POP         HL
     POP         EA
-; Skips based on polarity?
+; Add a positive LFO output to the pitch, and subtract a negative one.
     CALL        voice_vibrato_skip_if_lfo_positive_7d0f
     JR          _subtract_vibrato_7cb9
 
@@ -18622,7 +18792,7 @@ _exit_7ced:
 
 ; =============================================================================
 ; Gets a pointer to the voice entry in the array at 0x8640.
-; A: Voice number?
+; A: Voice index (0-7).
 ;
 ; Returns pointer in HL.
 ; =============================================================================
@@ -18655,8 +18825,10 @@ voice_get_pointer_to_patch_7d0a:
     RET
 
 ; =============================================================================
-; HL: voice info. Skips on return if the voice's LFO output is positive (block
-; +0 bit 0 clear): the caller adds vibrato; else it subtracts.
+; HL: Voice info.
+; Returns:
+; Skips on return if the voice's LFO output is positive (block +0 bit 0
+; clear): the caller adds vibrato; else it subtracts.
 ; =============================================================================
 voice_vibrato_skip_if_lfo_positive_7d0f:
     PUSH        DE
@@ -18765,12 +18937,13 @@ _return_b_7d67:
     RET
 
 ; =============================================================================
-; Is this testing whether the pitch bend value has changed by more than 2?
+; Sets FLAGS_80C9_PITCH_BEND_ACTIVE if the wheel has moved more than 2 from
+; the current bend value, and clears it otherwise: a dead band against
+; jitter. A move down also adds 1 to pitch_bend_value_new_80ef.
 ; A: Pitch bend current input value.
-; C: Pitch bend previous input value?
+; C: The current bend value (pitch_bend_value_current_80f0).
 ; =============================================================================
 pitch_bend_active_filter_spurious_input_7d69:
-; Test whether the current value is higher than the previous?
 ; Skip if A > C.
     GTA         A,C
     JR          _value_lower_7d73
@@ -18804,7 +18977,7 @@ _exit_flag_off_7d7f:
 
 ; =============================================================================
 ; Clears the entry at 0x80f5[D].
-; D: Voice#?
+; D: Voice index (only bits 0-2 are used).
 ; =============================================================================
 clear_voice_counter_index_d_7d83:
     PUSH        HL
@@ -18859,6 +19032,10 @@ set_counter_for_voice_d_7da7:
     RET
 
 ; =============================================================================
+; Runs the deferred MIDI note-offs, once per main tick. A running counter has
+; bit 7 set (set_counter_for_voice_d_7da7 stores 80h); four ticks later, at
+; 84h, the voice is released and the counter cleared.
+; =============================================================================
 increment_voice_counters_7db2:
     LXI         HL,voice_counters_array_80f5
     MVI         A,0
@@ -18877,12 +19054,12 @@ _increment_counter_loop_7db9:
 ; Increment A.
     INR         A
 
-; If bit 7 isn't set, reset and exit.
-    ONI         A,10000000b               ; Skip if A & ? != 0.
+; If bit 7 isn't set, this counter isn't running: keep it at 0.
+    ONI         A,10000000b               ; Skip if bit 7 set.
     JR          _reset_value_7dd0
 
-; If bit 2 is set, process...
-    ONI         A,100b                    ; Skip if A & ? != 0.
+; Until it reaches 84h (bit 2 set), just store the count.
+    ONI         A,100b                    ; Skip if bit 2 set.
     JR          _store_byte_7dd2
 
 ; D = Voice# (0x80fd).
