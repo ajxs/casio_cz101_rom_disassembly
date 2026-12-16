@@ -207,8 +207,12 @@ and control transferred to `$8810` — even without the normal cart-detect signa
 wipes internal RAM patches). Useful context if disassembling cartridge-load code around `$8800`.
 
 `preset_patch_rom.bin` (2KB, gitignored source excluded but tracked here) is `BINCLUDE`d directly into
-the ROM image at `patch_rom_preset_6000` (casio_cz101_v2.asm:14313) — it's the factory preset patch
+the ROM image at `patch_rom_preset_6000` — it's the factory preset patch
 data table, not something to hand-edit as code.
+
+`default_internal_patch_rom.bin` (2KB, tracked the same way) is `BINCLUDE`d at
+`default_internal_data_3800`: the 16 default internal-memory patches that the P-button factory reset
+(`main_p_button_check_4615`) copies into `$8800-8fff`. It is also data, not code.
 
 ## Synth performance modes (from the Owner's Manual)
 
