@@ -1032,9 +1032,15 @@ _write_to_upd933_0187:
 ; =============================================================================
 ; @COMPLETE
 ; Selects the UPD933 register in C | A, then writes the voice data in EA.
-; I'm not sure why the developers didn't hardcode the UPD933 address, possibly
-; to allow for different UPD933 addresses in development hardware.
-;
+; It's unknown why the developers didn't hardcode the UPD933 address.
+; HL holds the uPD933 address rather than a hardcoded one, and every caller
+; passes upd933_c000.
+; It's possible this design was chosen for efficiency: Three STAX (HL) cost
+; 3 bytes / 21 states against 12 bytes / 51 states for MOV (word),A, which
+; shortens the window with interrupts off and chip select low. The dead CZ230S
+; copies above use the hardcoded form (MOV (2000h),A), so both styles existed
+; in the shared code.
+
 ; HL: Pointer to the UPD933 address.
 ; EA: Voice data.
 ; A:  Voice number.
@@ -5038,6 +5044,7 @@ str_key_transpose:
     DB          01Ah
     DB          " KEY TRANSPOSE       KEY=       "
     DB          01Fh
+
 ; DCA key follow 0-9 -> internal value (stored at key follow + 1).
 dca_key_follow_value_table_2f8e:
     DB          00h
@@ -5050,6 +5057,7 @@ dca_key_follow_value_table_2f8e:
     DB          045h
     DB          052h
     DB          05Fh
+
 dcw_key_follow_value_table_2f98:
     DB          00h
     DB          01Fh
@@ -5061,6 +5069,7 @@ dcw_key_follow_value_table_2f98:
     DB          06Eh
     DB          092h
     DB          0FFh
+
 patch_lfo_init_data_2fa2:
     DB          08h
     DB          00h
@@ -5091,6 +5100,7 @@ patch_init_data_dca_2fac:
     DB          00h
     DB          0BCh
     DB          00h
+
 ; INIT data for a DCW envelope (end + 8 rate/level pairs).
 patch_init_data_dcw_2fbd:
     DB          07h
@@ -5110,6 +5120,7 @@ patch_init_data_dcw_2fbd:
     DB          00h
     DB          0C4h
     DB          00h
+
 ; INIT data for a DCO (pitch) envelope (end + 8 rate/level pairs).
 patch_init_data_dco_2fce:
     DB          07h
